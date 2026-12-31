@@ -1,10 +1,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { composeTRS } from '../domain/matrix';
 import type { BoulderDefinition, ClimberState, HoldDefinition, LimbId, PhysicsFrame, Vec3 } from '../domain/types';
 import { clamp } from '../core/math';
 import { ClimberRig } from './rig';
 import { holdColorHex } from './palette';
+import { createWallTextureSet, createHoldTextureSet, type ProceduralTextureSet } from './proceduralTextures';
 
 export type PickResult =
   | { kind: 'hold'; holdId: string }
@@ -51,6 +56,10 @@ export class BoulderScene {
   private splash: THREE.Points | null = null;
   private splashVelocities = new Float32Array(0);
   private splashLife = 0;
+  private wallTextures: ProceduralTextureSet | null = null;
+  private holdTextures: ProceduralTextureSet | null = null;
+  private composer: EffectComposer;
+  private ssaoPass: SSAOPass;
 
   constructor(container: HTMLElement, block: BoulderDefinition) {
     this.container = container;
@@ -79,6 +88,15 @@ export class BoulderScene {
     this.scene.fog = new THREE.FogExp2(0x101923, 0.035);
     this.scene.add(this.wallGroup, this.holdsGroup, this.volumesGroup, this.markersGroup, this.directionsGroup, this.rig.group);
     this.addLights();
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.ssaoPass = new SSAOPass(this.scene, this.camera, 512, 512);
+    this.ssaoPass.kernelRadius = 8;
+    this.ssaoPass.minDistance = 0.005;
+    this.ssaoPass.maxDistance = 0.1;
+    this.composer.addPass(this.ssaoPass);
+    this.composer.addPass(new OutputPass());
 
     this.dragMarker = new THREE.Mesh(
       new THREE.SphereGeometry(0.09, 12, 8),
@@ -120,6 +138,14 @@ export class BoulderScene {
     this.block = block;
     this.renderer.domElement.dataset.holdCount = String(block.holds.length);
     this.renderer.domElement.dataset.blockStyle = block.style;
+    this.wallTextures?.map.dispose();
+    this.wallTextures?.normalMap.dispose();
+    this.wallTextures?.roughnessMap.dispose();
+    this.holdTextures?.map.dispose();
+    this.holdTextures?.normalMap.dispose();
+    this.holdTextures?.roughnessMap.dispose();
+    this.wallTextures = createWallTextureSet(block.style);
+    this.holdTextures = createHoldTextureSet(block.style === 'spray' ? 123 : block.style === 'psycho' ? 456 : 789);
     clearGroup(this.wallGroup);
     clearGroup(this.holdsGroup);
     clearGroup(this.volumesGroup);
@@ -149,6 +175,10 @@ export class BoulderScene {
       color: this.block.style === 'spray' ? 0x40536b : this.block.style === 'psycho' ? 0x8ea9b8 : 0xaebdc9,
       roughness: 0.82,
       metalness: 0.04,
+      map: this.wallTextures?.map ?? null,
+      normalMap: this.wallTextures?.normalMap ?? null,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughnessMap: this.wallTextures?.roughnessMap ?? null,
     });
     const wallGeometry = new THREE.BoxGeometry(width, height, 0.28);
     const wall = new THREE.Mesh(wallGeometry, wallMaterial);
@@ -169,6 +199,10 @@ export class BoulderScene {
         color: this.block.style === 'psycho' ? 0x17677e : 0x18232e,
         roughness: this.block.style === 'psycho' ? 0.22 : 0.9,
         metalness: this.block.style === 'psycho' ? 0.25 : 0,
+        map: this.wallTextures?.map ?? null,
+        normalMap: this.wallTextures?.normalMap ?? null,
+        normalScale: new THREE.Vector2(0.4, 0.4),
+        roughnessMap: this.wallTextures?.roughnessMap ?? null,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -206,7 +240,14 @@ export class BoulderScene {
 
   private buildHolds(): void {
     const geometry = new THREE.DodecahedronGeometry(0.14, 0);
-    const material = new THREE.MeshStandardMaterial({ roughness: 0.56, metalness: 0.03 });
+    const material = new THREE.MeshStandardMaterial({
+      roughness: 0.56,
+      metalness: 0.03,
+      map: this.holdTextures?.map ?? null,
+      normalMap: this.holdTextures?.normalMap ?? null,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughnessMap: this.holdTextures?.roughnessMap ?? null,
+    });
     const mesh = new THREE.InstancedMesh(geometry, material, this.block.holds.length);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -416,7 +457,7 @@ export class BoulderScene {
 
   render(): void {
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    this.composer.render();
   }
 
   resize(): void {
@@ -424,11 +465,19 @@ export class BoulderScene {
     const height = this.container.clientHeight;
     if (width === 0 || height === 0) return;
     this.renderer.setSize(width, height, false);
+    this.composer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
 
   dispose(): void {
+    this.wallTextures?.map.dispose();
+    this.wallTextures?.normalMap.dispose();
+    this.wallTextures?.roughnessMap.dispose();
+    this.holdTextures?.map.dispose();
+    this.holdTextures?.normalMap.dispose();
+    this.holdTextures?.roughnessMap.dispose();
+    this.composer.dispose();
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
