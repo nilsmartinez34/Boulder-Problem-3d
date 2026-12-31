@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/boulder/block.schema.json",
+  "title": "Boulder Problem 3D block",
+  "type": "object",
+  "required": ["schemaVersion", "id", "name", "style", "mode", "wall", "holds", "volumes", "start", "top"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "style": { "enum": ["comp", "psycho"] },
+    "mode": { "enum": ["free", "competition"] },
+    "wall": {
+      "type": "object",
+      "required": ["width", "height", "overhang", "frictionCoeff"],
+      "properties": {
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "overhang": { "type": "number", "minimum": 0, "maximum": 1 },
+        "frictionCoeff": { "type": "number", "minimum": 0, "maximum": 2 }
+      }
+    },
+    "holds": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/hold" }
+    },
+    "volumes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/volume" }
+    },
+    "start": {
+      "type": "object",
+      "required": ["hands", "feet"],
+      "properties": {
+        "hands": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string" } },
+        "feet": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string" } }
+      }
+    },
+    "top": {
+      "type": "object",
+      "required": ["hands"],
+      "properties": {
+        "hands": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "object",
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" }
+      }
+    },
+    "holdType": {
+      "enum": ["bac", "reglette", "arquée", "bidoigt", "inversée", "plat", "volume", "compression"]
+    },
+    "hold": {
+      "type": "object",
+      "required": ["id", "label", "type", "position", "rotation", "scale", "depthMm", "gripQuality", "directionVector", "frictionCoeff", "restFactor", "chalkWear", "tags"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "type": { "$ref": "#/$defs/holdType" },
+        "position": { "$ref": "#/$defs/vec3" },
+        "rotation": { "$ref": "#/$defs/vec3" },
+        "scale": { "$ref": "#/$defs/vec3" },
+        "depthMm": { "type": "number", "minimum": 0 },
+        "gripQuality": { "type": "number", "minimum": 0, "maximum": 1 },
+        "directionVector": { "$ref": "#/$defs/vec3" },
+        "frictionCoeff": { "type": "number", "minimum": 0, "maximum": 2 },
+        "restFactor": { "type": "number", "minimum": 0, "maximum": 1 },
+        "chalkWear": { "type": "number", "minimum": 0, "maximum": 1 },
+        "tags": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "volume": {
+      "type": "object",
+      "required": ["id", "kind", "position", "rotation", "scale"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["dihedral", "arete", "devers", "macro"] },
+        "position": { "$ref": "#/$defs/vec3" },
+        "rotation": { "$ref": "#/$defs/vec3" },
+        "scale": { "$ref": "#/$defs/vec3" }
+      }
+    }
+  }
+}

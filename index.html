@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#101923" />
+    <title>Block Problem 3D</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="scene-container" aria-label="Mur d'escalade 3D"></div>
+      <div id="vignette" class="vignette"></div>
+
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark">◆</span><div>BLOCK<span>PROBLEM 3D</span></div></div>
+        <div class="top-actions">
+          <label class="select-label">Bloc
+            <select id="block-style">
+              <option value="comp">Compétition</option>
+              <option value="psycho">Psicobloc</option>
+            </select>
+          </label>
+          <label class="select-label">Mode
+            <select id="game-mode">
+              <option value="free">Libre</option>
+              <option value="competition">Compétition</option>
+            </select>
+          </label>
+          <button id="read-mode" class="button secondary" type="button">◎ Lecture</button>
+          <button id="route-setter-toggle" class="button secondary" type="button">⚒ Route setter</button>
+        </div>
+      </header>
+
+      <aside class="panel hud-panel">
+        <div class="panel-kicker">SESSION / <span id="block-name">Démo</span></div>
+        <div class="metric"><span>ÉNERGIE</span><output id="energy-value">100</output></div>
+        <div class="meter"><div id="energy-bar" class="meter-fill energy"></div></div>
+        <div class="metric"><span>GLISSADE / ZIP</span><output id="slip-value">0%</output></div>
+        <div class="meter"><div id="slip-bar" class="meter-fill slip"></div></div>
+        <div id="zip-readout" class="zip-readout">Appuis stables</div>
+
+        <div class="section-label">Membre sélectionné</div>
+        <div class="limb-grid">
+          <button class="limb-button selected" data-limb="leftHand" type="button"><span>↖</span>Main G</button>
+          <button class="limb-button" data-limb="rightHand" type="button"><span>↗</span>Main D</button>
+          <button class="limb-button" data-limb="leftFoot" type="button"><span>↙</span>Pied G</button>
+          <button class="limb-button" data-limb="rightFoot" type="button"><span>↘</span>Pied D</button>
+        </div>
+
+        <div class="section-label">Techniques</div>
+        <div class="technique-grid">
+          <button data-technique="flag" type="button">Drapeau</button>
+          <button data-technique="smear" type="button">Adhérence</button>
+          <button data-technique="dropKnee" type="button">Drop-knee</button>
+          <button data-technique="hipRotation" type="button">Bassin</button>
+          <button data-technique="match" type="button">Match</button>
+        </div>
+
+        <div class="session-stats"><span>Essai <b id="attempt-value">1</b></span><span>Temps <b id="timer-value">00:00</b></span></div>
+        <div class="button-row three">
+          <button id="checkpoint" class="button tiny" type="button">Checkpoint</button>
+          <button id="restore-checkpoint" class="button tiny" type="button">Restaurer</button>
+          <button id="reset" class="button tiny danger" type="button">Reset</button>
+        </div>
+      </aside>
+
+      <aside class="panel read-panel" id="read-panel">
+        <div class="panel-kicker">LECTURE DU BLOC</div>
+        <h2 id="read-title">Démo compétition</h2>
+        <p id="read-description"> Orbite et zoome pour analyser les appuis. Les flèches indiquent la traction optimale.</p>
+        <div class="legend"><span><i class="dot start"></i>Départ</span><span><i class="dot top"></i>Top</span><span><i class="dot rest"></i>Repos</span></div>
+        <div id="validation-summary" class="validation-summary">Prêt à grimper</div>
+        <div id="best-time" class="best-time">Meilleur temps local : —</div>
+      </aside>
+
+      <section id="route-panel" class="panel route-panel hidden" aria-label="Route setter">
+        <div class="route-header"><div><div class="panel-kicker">ATELIER</div><h2>Route setter</h2></div><button id="route-close" class="icon-button" type="button" aria-label="Fermer">×</button></div>
+        <div class="route-toolbar">
+          <button id="add-hold" class="button tiny" type="button">+ Prise</button>
+          <button id="add-volume" class="button tiny" type="button">+ Volume</button>
+          <button id="delete-element" class="button tiny danger" type="button">Supprimer</button>
+        </div>
+        <label class="field wide">Élément à éditer<select id="editable-list"></select></label>
+
+        <div id="hold-editor" class="editor-grid">
+          <label class="field">Type<select id="hold-type"><option value="bac">Bac</option><option value="reglette">Reglette</option><option value="arquée">Arquée</option><option value="bidoigt">Bidoigt</option><option value="inversée">Inversée</option><option value="plat">Plat</option><option value="volume">Volume</option><option value="compression">Compression</option></select></label>
+          <label class="field">Label<input id="hold-label" type="text" /></label>
+          <label class="field">Position X<input id="pos-x" type="number" step="0.01" /></label>
+          <label class="field">Position Y<input id="pos-y" type="number" step="0.01" /></label>
+          <label class="field">Position Z<input id="pos-z" type="number" step="0.01" /></label>
+          <label class="field">Rotation X<input id="rot-x" type="number" step="0.01" /></label>
+          <label class="field">Rotation Y<input id="rot-y" type="number" step="0.01" /></label>
+          <label class="field">Rotation Z<input id="rot-z" type="number" step="0.01" /></label>
+          <label class="field">Échelle X<input id="scale-x" type="number" step="0.01" /></label>
+          <label class="field">Échelle Y<input id="scale-y" type="number" step="0.01" /></label>
+          <label class="field">Échelle Z<input id="scale-z" type="number" step="0.01" /></label>
+          <label class="field">Profondeur mm<input id="depth-mm" type="number" step="1" /></label>
+          <label class="field">Qualité 0–1<input id="grip-quality" type="number" min="0" max="1" step="0.01" /></label>
+          <label class="field">Friction<input id="friction-coeff" type="number" min="0" max="2" step="0.01" /></label>
+          <label class="field">Repos 0–1<input id="rest-factor" type="number" min="0" max="1" step="0.01" /></label>
+          <label class="field">Usure 0–1<input id="chalk-wear" type="number" min="0" max="1" step="0.01" /></label>
+          <label class="field">Traction X<input id="dir-x" type="number" step="0.01" /></label>
+          <label class="field">Traction Y<input id="dir-y" type="number" step="0.01" /></label>
+          <label class="field">Traction Z<input id="dir-z" type="number" step="0.01" /></label>
+        </div>
+
+        <div id="volume-editor" class="editor-grid hidden">
+          <label class="field wide">Famille<select id="volume-kind"><option value="dihedral">Dièdre</option><option value="arete">Arête</option><option value="devers">Dévers</option><option value="macro">Macro</option></select></label>
+          <label class="field">Position X<input id="vol-pos-x" type="number" step="0.01" /></label>
+          <label class="field">Position Y<input id="vol-pos-y" type="number" step="0.01" /></label>
+          <label class="field">Position Z<input id="vol-pos-z" type="number" step="0.01" /></label>
+          <label class="field">Rotation X<input id="vol-rot-x" type="number" step="0.01" /></label>
+          <label class="field">Rotation Y<input id="vol-rot-y" type="number" step="0.01" /></label>
+          <label class="field">Rotation Z<input id="vol-rot-z" type="number" step="0.01" /></label>
+          <label class="field">Échelle X<input id="vol-scale-x" type="number" step="0.01" /></label>
+          <label class="field">Échelle Y<input id="vol-scale-y" type="number" step="0.01" /></label>
+          <label class="field">Échelle Z<input id="vol-scale-z" type="number" step="0.01" /></label>
+        </div>
+
+        <div class="route-toolbar wrap">
+          <button id="save-block" class="button tiny" type="button">Sauvegarder</button>
+          <button id="export-block" class="button tiny" type="button">Exporter JSON</button>
+          <label class="button tiny file-button">Importer<input id="import-block" type="file" accept="application/json,.json" /></label>
+          <button id="validate-block" class="button tiny accent" type="button">Valider le bloc</button>
+        </div>
+        <pre id="validation-report" class="validation-report">La validation s’exécute dans un Web Worker.</pre>
+      </section>
+
+      <div id="toast" class="toast" role="status"></div>
+      <div id="fall-overlay" class="fall-overlay hidden"><div class="fall-card"><span id="fall-title">ZIP !</span><p id="fall-message">Le mouvement s’est terminé.</p><button id="fall-reset" class="button accent" type="button">Revenir au départ</button></div></div>
+      <footer class="help-bar"><span>Click / tap + glisser pour placer un membre</span><span id="drag-state">Sélectionnez un membre</span></footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
