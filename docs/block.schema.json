@@ -9,7 +9,7 @@
     "id": { "type": "string", "minLength": 1 },
     "name": { "type": "string", "minLength": 1 },
     "style": { "enum": ["comp", "psycho", "spray"] },
-    "mode": { "enum": ["free", "competition"] },
+    "mode": { "enum": ["free", "competition", "circuit"] },
     "wall": {
       "type": "object",
       "required": ["width", "height", "overhang", "frictionCoeff"],

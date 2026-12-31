@@ -51,4 +51,21 @@ describe('graphic engine', () => {
       expect(matrix.every((value) => Number.isFinite(value))).toBe(true);
     }
   });
+
+  it('interpolates the rig and snaps only after a reset', () => {
+    const block = createDemoBlock();
+    const state = createClimberState(block);
+    const rig = new ClimberRig();
+    const torso = rig.getPickables().find((part) => part.userData.bodyPart === true);
+    if (!torso) throw new Error('Torso pickable missing');
+    rig.update(state, 1 / 60);
+    const initialY = torso.position.y;
+    state.com.y += 0.5;
+    rig.update(state, 1 / 60);
+    expect(torso.position.y).toBeGreaterThan(initialY);
+    expect(torso.position.y).toBeLessThan(initialY + 0.5);
+    rig.reset();
+    rig.update(state, 1 / 60);
+    expect(torso.position.y).toBeCloseTo(initialY + 0.5, 5);
+  });
 });

@@ -18,6 +18,7 @@ Un prototype de jeu de bloc 3D dans le navigateur, avec une lecture du mur avant
 | `src/main.ts` | Orchestration de l’application, modes, boucle `requestAnimationFrame` et worker de validation. |
 | `src/domain/types.ts` | Contrats du bloc, des prises, des volumes, de l’état du grimpeur et des rapports. |
 | `src/domain/block.ts` | Blocs de démonstration comp, psicobloc et spraywall, fabriques de prises. |
+| `src/domain/circuit.ts` | Trois étapes du circuit, chronos, fabriques de blocs et navigation circulaire. |
 | `src/domain/matrix.ts` | Composition TRS en matrice 4x4 column-major. |
 | `src/core/math.ts` | Vecteurs, polygone d’appuis, distance signée au CoM et utilitaires. |
 | `src/core/physics.ts` | Énergie, repos, risque de glissade, hystérésis, fenêtre zip et placement. |
@@ -26,7 +27,7 @@ Un prototype de jeu de bloc 3D dans le navigateur, avec une lecture du mur avant
 | `src/core/validator.ts` | Départ, top, graphe de connectivité, paramètres et estimation de faisabilité. |
 | `src/game/scene.ts` | Renderer PBR, post-traitement SSAO, mur, prises instanciées, volumes, éclairage et lecture. |
 | `src/game/proceduralTextures.ts` | Génération des maps de couleur, normale et rugosité à partir de bruit procédural. |
-| `src/game/rig.ts` | Silhouette capsule du grimpeur, zones de buste pickables et solveur IK visuel. |
+| `src/game/rig.ts` | Silhouette capsule du grimpeur, zones de buste pickables, interpolation et solveur IK visuel. |
 | `src/game/input.ts` | Raycast, picking, drag tactile/souris des membres et du buste. |
 | `src/game/hud.ts` | Énergie, zip, techniques, modes, route setter et rapports. |
 | `src/game/routeSetter.ts` | Éditeur des prises/volumes, import/export et affichage de validation. |
@@ -46,7 +47,7 @@ Un prototype de jeu de bloc 3D dans le navigateur, avec une lecture du mur avant
 6. Si le CoM quitte l’enveloppe des appuis, la fenêtre zip s’ouvre. Une technique ou un nouveau placement peut la refermer.
 7. À `slipProgress >= 1`, le grimpeur entre en chute ; en psicobloc, l’écran indique le plouf.
 
-La boucle de rendu réutilise les objets scratch du solveur et ne crée pas de tableau dans `requestAnimationFrame`. Les allocations de validation et d’édition sont hors de cette boucle.
+La boucle de rendu réutilise les objets scratch du solveur et ne crée pas de tableau dans `requestAnimationFrame`. Les allocations de validation et d’édition sont hors de cette boucle. Le rig interpole le CoM visuel, les cibles des quatre membres et la rotation du bassin ; un reset au changement de bloc évite de conserver une animation d’une étape à l’autre.
 
 ## Rendu
 
@@ -58,6 +59,7 @@ Voir [`RENDERING.md`](./RENDERING.md) pour les paramètres et les limites.
 
 - **Libre** : essais illimités, lecture libre et checkpoint local.
 - **Compétition** : chrono de 60 secondes, essais et meilleur temps local.
+- **Circuit** : trois blocs (`Premiers appuis`, `Traversée colorée`, `Psicobloc`) avec chrono de 60/75/90 secondes, sélecteur d’étape, passage au suivant et rejouabilité.
 - **Comp / psicobloc / spray** : trois géométries de démonstration avec des densités de prises, des palettes et des objectifs différents.
 
 ## Route setter

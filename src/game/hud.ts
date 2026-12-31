@@ -1,4 +1,5 @@
 import type { BoulderDefinition, BlockStyle, ForceDirection, GameMode, LimbId, PhysicsFrame, ValidationReport } from '../domain/types';
+import { CIRCUIT_LEVELS } from '../domain/circuit';
 
 export interface HudCallbacks {
   onLimbSelect: (limbId: LimbId) => void;
@@ -11,6 +12,8 @@ export interface HudCallbacks {
   onRestoreCheckpoint: () => void;
   onStyleChange: (style: BlockStyle) => void;
   onModeChange: (mode: GameMode) => void;
+  onCircuitLevelChange: (index: number) => void;
+  onNextBlock: () => void;
   onFallReset: () => void;
 }
 
@@ -56,6 +59,10 @@ export class Hud {
   private readonly routeButton = byId<HTMLButtonElement>('route-setter-toggle');
   private readonly styleSelect = byId<HTMLSelectElement>('block-style');
   private readonly modeSelect = byId<HTMLSelectElement>('game-mode');
+  private readonly circuitLevelLabel = byId<HTMLLabelElement>('circuit-level-label');
+  private readonly circuitLevelSelect = byId<HTMLSelectElement>('circuit-level');
+  private readonly circuitNext = byId<HTMLButtonElement>('circuit-next');
+  private readonly circuitProgress = byId<HTMLDivElement>('circuit-progress');
   private readonly bestTimeElement = byId<HTMLDivElement>('best-time');
   private readonly limbButtons: HTMLButtonElement[];
   private readonly techniqueButtons: HTMLButtonElement[];
@@ -63,6 +70,12 @@ export class Hud {
   private toastTimeout: number | undefined;
 
   constructor(callbacks: HudCallbacks) {
+    CIRCUIT_LEVELS.forEach((level, index) => {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = `${index + 1} · ${level.name}`;
+      this.circuitLevelSelect.append(option);
+    });
     this.panelToggle.addEventListener('click', () => {
       this.setPanelHidden(!this.panel.classList.contains('hidden'));
     });
@@ -86,6 +99,8 @@ export class Hud {
     byId<HTMLButtonElement>('restore-checkpoint').addEventListener('click', callbacks.onRestoreCheckpoint);
     this.styleSelect.addEventListener('change', () => callbacks.onStyleChange(this.styleSelect.value as BlockStyle));
     this.modeSelect.addEventListener('change', () => callbacks.onModeChange(this.modeSelect.value as GameMode));
+    this.circuitLevelSelect.addEventListener('change', () => callbacks.onCircuitLevelChange(Number(this.circuitLevelSelect.value)));
+    this.circuitNext.addEventListener('click', callbacks.onNextBlock);
   }
 
   private setPanelHidden(hidden: boolean): void {
@@ -101,11 +116,30 @@ export class Hud {
     this.modeSelect.value = block.mode;
     this.blockName.textContent = block.name;
     this.readTitle.textContent = block.name;
-    this.readDescription.textContent = block.style === 'spray'
-      ? 'Spraywall : un mur de test aux prises colorées pour valider le rendu 3D et le gameplay.'
-      : block.style === 'psycho'
-        ? 'Traversée longue : gestionez la pompe, les repos et le plouf au-dessus de l’eau.'
-        : 'Orbite et zoomez pour analyser les appuis. Les flèches indiquent la traction optimale.';
+    this.readDescription.textContent = block.mode === 'circuit'
+      ? 'Circuit : valide le top pour passer au bloc suivant.'
+      : block.style === 'spray'
+        ? 'Spraywall : un mur de test aux prises colorées pour valider le rendu 3D et le gameplay.'
+        : block.style === 'psycho'
+          ? 'Traversée longue : gestionez la pompe, les repos et le plouf au-dessus de l’eau.'
+          : 'Orbite et zoomez pour analyser les appuis. Les flèches indiquent la traction optimale.';
+  }
+
+  syncCircuit(index: number, total: number, visible: boolean): void {
+    this.circuitLevelLabel.classList.toggle('hidden', !visible);
+    this.circuitNext.classList.toggle('hidden', !visible);
+    this.circuitProgress.classList.toggle('hidden', !visible);
+    this.circuitNext.classList.remove('accent');
+    if (!visible) return;
+    this.circuitLevelSelect.value = String(index);
+    this.circuitProgress.textContent = `Circuit · ${index + 1}/${total}`;
+    this.circuitNext.textContent = index === total - 1 ? 'Rejouer ↻' : 'Bloc suivant →';
+    const level = CIRCUIT_LEVELS[index];
+    if (level) this.readDescription.textContent = level.description;
+  }
+
+  setCircuitNextReady(ready: boolean): void {
+    this.circuitNext.classList.toggle('accent', ready);
   }
 
   update(frame: PhysicsFrame, block: BoulderDefinition, selectedLimb: LimbId, attempt: number, elapsed: number): void {

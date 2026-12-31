@@ -184,6 +184,7 @@ export class BoulderScene {
     this.buildVolumes();
     this.buildMarkers();
     this.buildDirections();
+    this.rig.reset();
     this.rig.group.visible = true;
     if (resetCamera) this.resetCamera();
   }
@@ -507,7 +508,7 @@ export class BoulderScene {
 
   update(state: ClimberState, frame: PhysicsFrame, deltaSeconds = 1 / 60): void {
     this.comZ = state.com.z;
-    this.rig.update(state);
+    this.rig.update(state, deltaSeconds);
     this.comMarker.position.set(state.com.x, state.com.y, 0.035);
     const material = this.comMarker.material as THREE.MeshBasicMaterial;
     material.color.set(frame.slipRisk > 0.5 ? 0xf27b7b : frame.resting ? 0x71e6a4 : 0x71e6c1);

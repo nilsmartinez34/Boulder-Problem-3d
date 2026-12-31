@@ -38,6 +38,12 @@ function setVec3(target: Vec3, x: number, y: number, z: number): void {
   target.z = z;
 }
 
+function dampVec3(target: Vec3, source: Vec3, alpha: number): void {
+  target.x += (source.x - target.x) * alpha;
+  target.y += (source.y - target.y) * alpha;
+  target.z += (source.z - target.z) * alpha;
+}
+
 function placeSphere(mesh: THREE.Mesh, position: Vec3, radius: number): void {
   mesh.position.set(position.x, position.y, position.z);
   mesh.scale.setScalar(radius);
@@ -60,6 +66,15 @@ export class ClimberRig {
   private readonly pelvisPosition = vec3();
   private readonly chestPosition = vec3();
   private readonly headPosition = vec3();
+  private readonly visualCom = vec3();
+  private readonly visualTargets: Record<LimbId, Vec3> = {
+    leftHand: vec3(),
+    rightHand: vec3(),
+    leftFoot: vec3(),
+    rightFoot: vec3(),
+  };
+  private visualHipRotation = 0;
+  private hasVisualState = false;
 
   constructor() {
     const skin = new THREE.MeshStandardMaterial({ color: 0xd99a78, roughness: 0.68 });
@@ -128,9 +143,32 @@ export class ClimberRig {
     return this.pickables;
   }
 
-  update(state: ClimberState): void {
-    const com = state.com;
-    const hipShift = state.hipRotation * 0.06;
+  reset(): void {
+    this.hasVisualState = false;
+  }
+
+  update(state: ClimberState, deltaSeconds = 1 / 60): void {
+    const dt = Math.min(0.05, Math.max(0, deltaSeconds));
+    const alpha = !this.hasVisualState || state.falling ? 1 : 1 - Math.exp(-dt * 16);
+    if (!this.hasVisualState) {
+      this.visualCom.x = state.com.x;
+      this.visualCom.y = state.com.y;
+      this.visualCom.z = state.com.z;
+      this.visualHipRotation = state.hipRotation;
+      for (const id of limbIds) {
+        const target = state.limbs[id].target;
+        this.visualTargets[id].x = target.x;
+        this.visualTargets[id].y = target.y;
+        this.visualTargets[id].z = target.z;
+      }
+      this.hasVisualState = true;
+    } else {
+      dampVec3(this.visualCom, state.com, alpha);
+      this.visualHipRotation += (state.hipRotation - this.visualHipRotation) * alpha;
+      for (const id of limbIds) dampVec3(this.visualTargets[id], state.limbs[id].target, alpha);
+    }
+    const com = this.visualCom;
+    const hipShift = this.visualHipRotation * 0.06;
     setVec3(this.pelvisPosition, com.x + hipShift, com.y - 0.18, com.z + 0.08);
     setVec3(this.chestPosition, com.x - hipShift * 0.5, com.y + 0.25, com.z + 0.04);
     setVec3(this.headPosition, com.x - hipShift * 0.7, com.y + 0.52, com.z + 0.04);
@@ -140,7 +178,7 @@ export class ClimberRig {
     placeSphere(this.head, this.headPosition, 0.13);
     this.hair.position.set(this.headPosition.x, this.headPosition.y + 0.075, this.headPosition.z - 0.015);
     this.hair.scale.set(0.135, 0.09, 0.135);
-    this.hair.rotation.z = -state.hipRotation * 0.12;
+    this.hair.rotation.z = -this.visualHipRotation * 0.12;
 
     for (const id of limbIds) {
       const visual = this.limbs[id];
@@ -154,7 +192,7 @@ export class ClimberRig {
       );
       solveTwoBoneIK(
         visual.root,
-        state.limbs[id].target,
+        this.visualTargets[id],
         hand ? 0.52 : 0.58,
         hand ? 0.52 : 0.58,
         visual.bend,
