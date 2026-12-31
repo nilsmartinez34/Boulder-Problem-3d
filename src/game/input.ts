@@ -1,0 +1,169 @@
+import type { LimbId, Vec3 } from '../domain/types';
+import { copyVec3, vec3 } from '../core/math';
+import type { BoulderScene } from './scene';
+
+export interface InputCallbacks {
+  onSelect: (limbId: LimbId) => void;
+  onPlace: (limbId: LimbId, holdId: string) => void;
+  onWallDrop: (limbId: LimbId, point: Vec3, technique: 'flag' | 'smear') => void;
+  onInteraction: () => void;
+  onDragState: (active: boolean) => void;
+}
+
+export class ClimbingInput {
+  selectedLimb: LimbId = 'leftHand';
+  technique: 'flag' | 'smear' = 'flag';
+  private enabled = true;
+  private dragging = false;
+  private dragLimb: LimbId | null = null;
+  private dragHoldId: string | null = null;
+  private dragPoint = vec3();
+  private activePointer: number | null = null;
+  private startX = 0;
+  private startY = 0;
+  private moved = false;
+  private limbExplicitlySelected = false;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly scene: BoulderScene,
+    private readonly callbacks: InputCallbacks,
+  ) {
+    canvas.addEventListener('pointerdown', this.onPointerDown);
+    canvas.addEventListener('pointermove', this.onPointerMove);
+    canvas.addEventListener('pointerup', this.onPointerUp);
+    canvas.addEventListener('pointercancel', this.onPointerCancel);
+    canvas.addEventListener('contextmenu', this.onContextMenu);
+  }
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) this.cancelDrag();
+  }
+
+  setSelectedLimb(limbId: LimbId): void {
+    this.selectedLimb = limbId;
+    this.limbExplicitlySelected = true;
+  }
+
+  setTechnique(technique: 'flag' | 'smear'): void {
+    this.technique = technique;
+  }
+
+  private readonly onContextMenu = (event: Event): void => event.preventDefault();
+
+  private readonly onPointerDown = (event: PointerEvent): void => {
+    if (!this.enabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    this.callbacks.onInteraction();
+    const picked = this.scene.pick(event.clientX, event.clientY);
+    if (picked?.kind === 'limb') {
+      this.selectedLimb = picked.limbId;
+      this.limbExplicitlySelected = true;
+      this.callbacks.onSelect(picked.limbId);
+      this.beginDrag(picked.limbId, null, event);
+      return;
+    }
+    if (picked?.kind === 'hold') {
+      const limbId = this.chooseLimb(picked.holdId);
+      this.selectedLimb = limbId;
+      this.callbacks.onSelect(limbId);
+      const hold = this.scene.getHold(picked.holdId);
+      this.beginDrag(limbId, hold ?? null, event);
+      return;
+    }
+    if (this.selectedLimb === 'leftFoot' || this.selectedLimb === 'rightFoot') {
+      this.beginDrag(this.selectedLimb, null, event);
+    }
+  };
+
+  private chooseLimb(holdId: string): LimbId {
+    if (this.limbExplicitlySelected) return this.selectedLimb;
+    const hold = this.scene.getHold(holdId);
+    const side = hold && hold.position.x < 0 ? 'left' : 'right';
+    if (hold?.tags.includes('foot') || (hold && hold.position.y < 0.8)) {
+      return side === 'left' ? 'leftFoot' : 'rightFoot';
+    }
+    if (hold?.tags.includes('hand') || (hold && hold.position.y >= 0.8)) {
+      return side === 'left' ? 'leftHand' : 'rightHand';
+    }
+    return this.selectedLimb;
+  }
+
+  private beginDrag(limbId: LimbId, hold: { id: string; position: Vec3 } | null, event: PointerEvent): void {
+    this.dragging = true;
+    this.dragLimb = limbId;
+    this.dragHoldId = hold?.id ?? null;
+    this.activePointer = event.pointerId;
+    this.startX = event.clientX;
+    this.startY = event.clientY;
+    this.moved = false;
+    if (hold) this.dragPoint = copyVec3(hold.position);
+    else this.scene.wallPoint(event.clientX, event.clientY, this.dragPoint);
+    this.scene.showDragMarker(this.dragPoint, true);
+    this.canvas.setPointerCapture(event.pointerId);
+    this.callbacks.onDragState(true);
+    event.preventDefault();
+  }
+
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    if (!this.dragging || event.pointerId !== this.activePointer || this.dragLimb === null) return;
+    if (Math.hypot(event.clientX - this.startX, event.clientY - this.startY) > 4) this.moved = true;
+    const holdId = this.scene.pickHold(event.clientX, event.clientY);
+    const hold = holdId ? this.scene.getHold(holdId) : undefined;
+    const foot = this.dragLimb === 'leftFoot' || this.dragLimb === 'rightFoot';
+    if (hold) {
+      this.dragHoldId = hold.id;
+      this.dragPoint = copyVec3(hold.position);
+      this.scene.showDragMarker(this.dragPoint, true);
+    } else if (this.scene.wallPoint(event.clientX, event.clientY, this.dragPoint)) {
+      this.dragHoldId = null;
+      this.scene.showDragMarker(this.dragPoint, foot);
+    }
+    event.preventDefault();
+  };
+
+  private readonly onPointerUp = (event: PointerEvent): void => {
+    if (!this.dragging || event.pointerId !== this.activePointer || this.dragLimb === null) return;
+    if (this.dragHoldId) {
+      this.callbacks.onPlace(this.dragLimb, this.dragHoldId);
+    } else if (this.moved && (this.dragLimb === 'leftFoot' || this.dragLimb === 'rightFoot')) {
+      this.callbacks.onWallDrop(this.dragLimb, copyVec3(this.dragPoint), this.technique);
+    }
+    this.finishDrag(event);
+  };
+
+  private readonly onPointerCancel = (event: PointerEvent): void => {
+    if (event.pointerId === this.activePointer) this.cancelDrag();
+  };
+
+  private finishDrag(event: PointerEvent): void {
+    if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
+    this.dragging = false;
+    this.dragLimb = null;
+    this.dragHoldId = null;
+    this.activePointer = null;
+    this.scene.showDragMarker(null);
+    this.callbacks.onDragState(false);
+    event.preventDefault();
+  }
+
+  private cancelDrag(): void {
+    if (this.activePointer !== null && this.canvas.hasPointerCapture(this.activePointer)) {
+      this.canvas.releasePointerCapture(this.activePointer);
+    }
+    this.dragging = false;
+    this.dragLimb = null;
+    this.dragHoldId = null;
+    this.activePointer = null;
+    this.scene.showDragMarker(null);
+    this.callbacks.onDragState(false);
+  }
+
+  dispose(): void {
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.canvas.removeEventListener('pointermove', this.onPointerMove);
+    this.canvas.removeEventListener('pointerup', this.onPointerUp);
+    this.canvas.removeEventListener('pointercancel', this.onPointerCancel);
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu);
+  }
+}
