@@ -11,7 +11,7 @@ function isBoulderDefinition(value: unknown): value is BoulderDefinition {
     typeof block.id === 'string' &&
     typeof block.name === 'string' &&
     (block.style === 'comp' || block.style === 'psycho' || block.style === 'spray') &&
-    (block.mode === 'free' || block.mode === 'competition') &&
+    (block.mode === 'free' || block.mode === 'competition' || block.mode === 'circuit') &&
     typeof block.wall?.width === 'number' &&
     typeof block.wall?.height === 'number' &&
     typeof block.wall?.overhang === 'number' &&
@@ -90,7 +90,7 @@ export async function readBlockFile(file: File): Promise<BoulderDefinition> {
 }
 
 export function saveBestTime(blockId: string, mode: GameMode, seconds: number): void {
-  if (mode !== 'competition') return;
+  if (mode === 'free') return;
   const times = readBestTimes();
   if (!times[blockId] || seconds < times[blockId]) {
     times[blockId] = seconds;

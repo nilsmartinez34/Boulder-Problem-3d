@@ -9,7 +9,7 @@ Prototype de jeu d’escalade de bloc 3D pour le navigateur, construit avec **Th
 - Traction et poussée avec le membre sélectionné, modulées par la qualité de l’appui.
 - Techniques d’escalade : drapeau, adhérence, drop-knee, rotation de bassin et match.
 - Physics de gameplay lisible : enveloppe d’appuis, repos, glissade, fenêtre zip et chute contrôlée.
-- Modes **Libre** et **Compétition**, chrono de 60 secondes, essais et meilleur temps local.
+- Modes **Libre**, **Compétition** et **Circuit** : trois blocs enchaînables avec chrono par étape et meilleurs temps locaux.
 - Route setter pour éditer les prises et volumes, importer/exporter des blocs JSON et valider le résultat dans un worker.
 - Sauvegarde locale du bloc, checkpoint et meilleurs temps via `localStorage`.
 - Rendu Three.js avec ombres douces, textures procédurales, normal maps, rugosité variable et SSAO.
@@ -51,16 +51,17 @@ npm run test:browser
 - **Drapeau / Adhérence** : avec un pied actif, appliquer la technique ou la choisir avant de déposer le pied sur le mur.
 - **Drop-knee / Bassin** : rapprocher le CoM du mur et modifier la posture.
 - **Match** : mettre les deux mains sur la même prise avec une pénalité d’encombrement.
+- **Circuit** : choisir l’étape dans le sélecteur ou utiliser **Bloc suivant** ; le dernier bloc propose de rejouer le circuit.
 - **Checkpoint / Restaurer** : sauvegarde locale en mode Libre.
 - **Route setter** : édition des prises et volumes, matrices TRS, import/export JSON et validation dans un worker.
 
-Les trois blocs de démonstration sont accessibles depuis le sélecteur **Bloc** : compétition courte, psicobloc long et **Spraywall coloré** pour tester le rendu 3D. Le mode **Compétition** ajoute un chrono de 60 secondes, des essais et un meilleur temps local.
+Les trois blocs de démonstration sont accessibles depuis le sélecteur **Bloc** : compétition courte, psicobloc long et **Spraywall coloré** pour tester le rendu 3D. Le mode **Compétition** ajoute un chrono de 60 secondes, des essais et un meilleur temps local. Le mode **Circuit** enchaîne trois étapes distinctes avec des chronos de 60, 75 et 90 secondes.
 
 ## Architecture
 
 | Dossier | Contenu |
 | --- | --- |
-| `src/domain/` | Contrats TypeScript, blocs de démo et matrices 4x4 TRS. |
+| `src/domain/` | Contrats TypeScript, blocs de démo, circuit de trois étapes et matrices 4x4 TRS. |
 | `src/core/` | Mathématiques, CoM/appuis, énergie, zip, techniques, IK et validateur. |
 | `src/game/` | Scène Three.js, textures procédurales, rig IK, pointer input, HUD, audio, storage et route setter. |
 | `src/workers/` | Validation asynchrone du bloc. |
@@ -88,7 +89,7 @@ Le schéma machine-readable est [`docs/block.schema.json`](docs/block.schema.jso
 
 Le route setter sauvegarde dans `localStorage`, exporte un JSON téléchargeable et importe un fichier `.json`. La validation contrôle le départ à quatre appuis, le top, la connectivité par portée anatomique, les paramètres et une estimation d’énergie. Fermer l’atelier relance automatiquement cette validation.
 
-Les clés de persistance locales sont `boulder-problem:block`, `boulder-problem:checkpoint` et `boulder-problem:best-times`.
+Les clés de persistance locales sont `boulder-problem:block`, `boulder-problem:checkpoint` et `boulder-problem:best-times` (compétition et circuit).
 
 ## Vérifications
 

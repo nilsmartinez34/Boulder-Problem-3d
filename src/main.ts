@@ -1,5 +1,6 @@
 import './styles.css';
 import { createDemoBlock } from './domain/block';
+import { CIRCUIT_LEVELS, circuitIndexForStyle, createCircuitBlock, normalizeCircuitIndex } from './domain/circuit';
 import type { BoulderDefinition, ForceDirection, LimbId, TechniqueId, ValidationReport } from './domain/types';
 import {
   applyLimbForce,
@@ -28,6 +29,12 @@ function byId<T extends HTMLElement>(id: string): T {
 
 const container = byId<HTMLDivElement>('scene-container');
 let block: BoulderDefinition = loadBlockLocal() ?? createDemoBlock('spray');
+const savedCircuitIndex = CIRCUIT_LEVELS.findIndex((level) => level.id === block.id);
+let circuitIndex = savedCircuitIndex >= 0 ? savedCircuitIndex : 0;
+if (block.mode === 'circuit' && savedCircuitIndex < 0) {
+  circuitIndex = 0;
+  block = createCircuitBlock(0);
+}
 let state = createClimberState(block);
 const frame = createPhysicsFrame();
 let selectedLimb: LimbId = 'leftHand';
@@ -73,22 +80,52 @@ const hud = new Hud({
     hud.toast('Checkpoint restauré.');
   },
   onStyleChange: (style) => {
+    if (block.mode === 'circuit') {
+      const index = circuitIndexForStyle(style);
+      if (index >= 0) {
+        loadCircuitLevel(index);
+        return;
+      }
+    }
     block = createDemoBlock(style);
     attempt = 1;
     resetState();
     scene.setBlock(block, true);
     hud.syncBlock(block);
+    syncCircuitUi();
     syncBestTime();
     routeSetter?.refresh();
     validateCurrent();
   },
   onModeChange: (mode) => {
+    if (mode === 'circuit') {
+      loadCircuitLevel(circuitIndex);
+      hud.toast('Circuit : trois blocs, un chrono par étape.');
+      return;
+    }
+    const leavingCircuit = block.mode === 'circuit';
+    if (leavingCircuit) block = createDemoBlock(block.style);
     block.mode = mode;
     attempt = 1;
     resetState();
+    if (leavingCircuit) {
+      scene.setBlock(block, true);
+      routeSetter?.refresh();
+    }
     hud.syncBlock(block);
+    syncCircuitUi();
     syncBestTime();
+    if (leavingCircuit) validateCurrent();
     hud.toast(mode === 'competition' ? 'Mode compétition : chrono et essais.' : 'Mode libre : lecture et checkpoints.');
+  },
+  onCircuitLevelChange: (index) => {
+    loadCircuitLevel(index);
+    hud.toast(`Circuit · ${normalizeCircuitIndex(index) + 1}/${CIRCUIT_LEVELS.length}`);
+  },
+  onNextBlock: () => {
+    const next = normalizeCircuitIndex(circuitIndex + 1);
+    loadCircuitLevel(next);
+    hud.toast(next === 0 ? 'Circuit recommencé.' : `Bloc ${next + 1}/${CIRCUIT_LEVELS.length} chargé.`);
   },
   onFallReset: () => resetGame(),
 });
@@ -130,11 +167,14 @@ routeSetter = new RouteSetterController({
   },
   onReplace: (replacement) => {
     block = replacement;
+    const replacementCircuitIndex = CIRCUIT_LEVELS.findIndex((level) => level.id === block.id);
+    if (replacementCircuitIndex >= 0) circuitIndex = replacementCircuitIndex;
     attempt = 1;
     resetState();
     scene.setBlock(block, true);
     scene.setInputMode(!readMode && !routeOpen, readMode, routeOpen);
     hud.syncBlock(block);
+    syncCircuitUi();
     syncBestTime();
     validateCurrent();
   },
@@ -170,6 +210,24 @@ function syncBestTime(): void {
   hud.setBestTime(bestTime(block.id));
 }
 
+function syncCircuitUi(): void {
+  hud.syncCircuit(circuitIndex, CIRCUIT_LEVELS.length, block.mode === 'circuit');
+}
+
+function loadCircuitLevel(index: number): void {
+  circuitIndex = normalizeCircuitIndex(index);
+  block = createCircuitBlock(circuitIndex);
+  attempt = 1;
+  resetState();
+  scene.setBlock(block, true);
+  scene.setInputMode(!readMode && !routeOpen, readMode, routeOpen);
+  hud.syncBlock(block);
+  syncCircuitUi();
+  syncBestTime();
+  routeSetter?.refresh();
+  validateCurrent();
+}
+
 function resetFrame(): void {
   Object.assign(frame, createPhysicsFrame());
 }
@@ -180,6 +238,7 @@ function resetState(): void {
   elapsed = 0;
   completed = false;
   hud.hideFall();
+  hud.setCircuitNextReady(false);
   hud.syncBlock(block);
 }
 
@@ -193,11 +252,19 @@ function checkTop(): void {
   if (completed || !isTopCompleted(state, block)) return;
   completed = true;
   audio.success();
-  if (block.mode === 'competition') {
+  if (block.mode === 'competition' || block.mode === 'circuit') {
     saveBestTime(block.id, block.mode, elapsed);
     syncBestTime();
   }
-  hud.toast(block.mode === 'competition' ? `Top validé en ${elapsed.toFixed(1)} s !` : 'Top validé — belle lecture !');
+  if (block.mode === 'circuit') {
+    hud.setCircuitNextReady(true);
+    const message = circuitIndex === CIRCUIT_LEVELS.length - 1
+      ? `Dernier bloc validé en ${elapsed.toFixed(1)} s — circuit terminé !`
+      : `Bloc ${circuitIndex + 1}/${CIRCUIT_LEVELS.length} validé en ${elapsed.toFixed(1)} s — passez au suivant !`;
+    hud.toast(message);
+  } else {
+    hud.toast(block.mode === 'competition' ? `Top validé en ${elapsed.toFixed(1)} s !` : 'Top validé — belle lecture !');
+  }
 }
 
 function handleTechnique(technique: TechniqueId): void {
@@ -257,7 +324,8 @@ function animate(now: number): void {
   lastTime = now;
   const playing = !readMode && !routeOpen;
   if (playing) {
-    if (block.mode === 'competition' && !completed && !state.falling) elapsed += delta;
+    const timed = block.mode === 'competition' || block.mode === 'circuit';
+    if (timed && !completed && !state.falling) elapsed += delta;
     stepPhysics(state, block, delta, frame);
     if (frame.event === 'slip') {
       audio.slip();
@@ -268,10 +336,12 @@ function animate(now: number): void {
       scene.spawnSplash(state.com);
       hud.showFall(block.style === 'psycho');
     }
-    if (block.mode === 'competition' && elapsed >= 60 && !completed && !state.falling) {
+    const timeLimit = block.mode === 'circuit' ? CIRCUIT_LEVELS[circuitIndex].timeLimit : 60;
+    if (timed && elapsed >= timeLimit && !completed && !state.falling) {
       state.falling = true;
       state.slipProgress = 1;
       audio.fall();
+      scene.spawnSplash(state.com);
       hud.showFall(block.style === 'psycho');
     }
   }
@@ -289,6 +359,7 @@ window.addEventListener('beforeunload', () => {
 });
 
 hud.syncBlock(block);
+syncCircuitUi();
 syncBestTime();
 updateInputMode();
 validateCurrent();

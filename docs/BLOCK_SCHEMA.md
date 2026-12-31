@@ -44,6 +44,7 @@ Le schéma machine-readable complet est dans [`block.schema.json`](./block.schem
 - `directionVector` indique la traction optimale ; il est normalisé à l usage.
 - `type` couvre bac, reglette, arquée, bidoigt, inversée, plat, volume et compression.
 - `style` couvre `comp`, `psycho` et `spray` ; le style `spray` active la palette multicolore du Spraywall.
+- `mode` couvre `free`, `competition` et `circuit` ; les blocs du circuit utilisent des identifiants et des chronos propres à chaque étape.
 - `start.hands` et `start.feet` doivent chacun contenir deux prises valides.
 - `top.hands` désigne les prises qui valident la sortie.
 - Les volumes utilisent le même transform TRS et peuvent représenter dièdres, arêtes, dévers ou macros.

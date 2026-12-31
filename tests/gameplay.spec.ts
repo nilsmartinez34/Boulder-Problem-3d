@@ -50,3 +50,20 @@ test('hides and restores the command panel in portrait mobile', async ({ page })
   await expect(panel).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 });
+
+test('navigates through the three-block circuit', async ({ page }) => {
+  test.info().setTimeout(60_000);
+  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await page.locator('#game-mode').selectOption('circuit');
+
+  await expect(page.locator('#circuit-progress')).toHaveText('Circuit · 1/3');
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-block-style', 'comp');
+  await page.locator('#circuit-next').click();
+  await expect(page.locator('#circuit-progress')).toHaveText('Circuit · 2/3');
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-block-style', 'spray');
+  await page.locator('#circuit-next').click();
+  await expect(page.locator('#circuit-progress')).toHaveText('Circuit · 3/3');
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-block-style', 'psycho');
+  await page.locator('#circuit-next').click();
+  await expect(page.locator('#circuit-progress')).toHaveText('Circuit · 1/3');
+});

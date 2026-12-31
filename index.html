@@ -21,12 +21,17 @@
               <option value="spray">Spraywall coloré</option>
             </select>
           </label>
+          <label class="select-label hidden" id="circuit-level-label">Circuit
+            <select id="circuit-level" aria-label="Bloc du circuit"></select>
+          </label>
           <label class="select-label">Mode
             <select id="game-mode">
               <option value="free">Libre</option>
               <option value="competition">Compétition</option>
+              <option value="circuit">Circuit · 3 blocs</option>
             </select>
           </label>
+          <button id="circuit-next" class="button secondary hidden" type="button">Bloc suivant →</button>
           <button id="read-mode" class="button secondary" type="button">◎ Lecture</button>
           <button id="route-setter-toggle" class="button secondary" type="button">⚒ Route setter</button>
         </div>
@@ -35,6 +40,7 @@
       <div class="hud-dock">
         <aside id="hud-panel" class="panel hud-panel">
           <div class="panel-kicker">SESSION / <span id="block-name">Démo</span></div>
+          <div id="circuit-progress" class="circuit-progress hidden">Circuit · 1/3</div>
           <div class="metric"><span>ÉNERGIE</span><output id="energy-value">100</output></div>
           <div class="meter"><div id="energy-bar" class="meter-fill energy"></div></div>
           <div class="metric"><span>GLISSADE / ZIP</span><output id="slip-value">0%</output></div>

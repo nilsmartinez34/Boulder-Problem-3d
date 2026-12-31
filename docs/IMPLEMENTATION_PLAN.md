@@ -34,8 +34,15 @@
 
 - [x] Tests unitaires du domaine, de la physique et du rendu.
 - [x] Typecheck strict et build Vite de production.
-- [ ] Smoke test navigateur local après installation de Chromium Playwright.
+- [x] Smoke test navigateur local après installation de Chromium Playwright.
 - [x] Documentation du projet et delivery sur `main`.
+
+## Phase 6 — Circuit et fluidité
+
+- [x] Trois blocs distincts avec sélecteur d’étape et navigation circulaire.
+- [x] Chronos de 60/75/90 secondes, meilleurs temps locaux et passage au bloc suivant.
+- [x] Interpolation du buste, des membres et du bassin pour un rendu plus fluide.
+- [x] Tests unitaires du circuit, du rig interpolé et parcours Playwright du circuit.
 
 ## Prochaines itérations possibles
 

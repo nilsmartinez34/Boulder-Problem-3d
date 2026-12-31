@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoBlock } from '../domain/block';
+import { CIRCUIT_LEVELS, createCircuitBlock, normalizeCircuitIndex } from '../domain/circuit';
 import {
   applyLimbForce,
   createClimberState,
@@ -71,5 +72,23 @@ describe('gameplay physics engine', () => {
     const report = validateBlock(createDemoBlock('spray'));
     expect(report.ok).toBe(true);
     expect(report.stats.topReachable).toBe(true);
+  });
+});
+
+describe('circuit progression', () => {
+  it('provides three distinct valid blocks', () => {
+    expect(CIRCUIT_LEVELS).toHaveLength(3);
+    const blocks = CIRCUIT_LEVELS.map((_, index) => createCircuitBlock(index));
+    expect(new Set(blocks.map((block) => block.id)).size).toBe(3);
+    for (const block of blocks) {
+      expect(block.mode).toBe('circuit');
+      expect(validateBlock(block).ok).toBe(true);
+    }
+  });
+
+  it('wraps circuit navigation in both directions', () => {
+    expect(normalizeCircuitIndex(-1)).toBe(CIRCUIT_LEVELS.length - 1);
+    expect(normalizeCircuitIndex(CIRCUIT_LEVELS.length)).toBe(0);
+    expect(normalizeCircuitIndex(1)).toBe(1);
   });
 });
