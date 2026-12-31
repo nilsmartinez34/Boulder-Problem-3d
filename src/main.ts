@@ -17,7 +17,7 @@ function byId<T extends HTMLElement>(id: string): T {
 }
 
 const container = byId<HTMLDivElement>('scene-container');
-let block: BoulderDefinition = loadBlockLocal() ?? createDemoBlock('comp');
+let block: BoulderDefinition = loadBlockLocal() ?? createDemoBlock('spray');
 let state = createClimberState(block);
 const frame = createPhysicsFrame();
 let selectedLimb: LimbId = 'leftHand';

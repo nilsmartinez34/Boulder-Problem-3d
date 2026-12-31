@@ -5,7 +5,7 @@ export interface Vec3 {
 }
 
 export type LimbId = 'leftHand' | 'rightHand' | 'leftFoot' | 'rightFoot';
-export type BlockStyle = 'comp' | 'psycho';
+export type BlockStyle = 'comp' | 'psycho' | 'spray';
 export type GameMode = 'free' | 'competition';
 export type HoldType =
   | 'bac'

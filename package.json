@@ -8,12 +8,16 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:physics": "vitest run src/test/core.test.ts src/test/gameplay-physics.test.ts",
+    "test:graphics": "vitest run src/test/graphics.test.ts",
+    "test:browser": "playwright test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "three": "^0.179.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/three": "^0.179.0",
     "typescript": "~5.8.3",
     "vite": "^7.0.0",

@@ -8,7 +8,7 @@
     "schemaVersion": { "const": 1 },
     "id": { "type": "string", "minLength": 1 },
     "name": { "type": "string", "minLength": 1 },
-    "style": { "enum": ["comp", "psycho"] },
+    "style": { "enum": ["comp", "psycho", "spray"] },
     "mode": { "enum": ["free", "competition"] },
     "wall": {
       "type": "object",

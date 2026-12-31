@@ -29,7 +29,7 @@ npm run preview
 - **Checkpoint / Restaurer** : sauvegarde locale en mode Libre.
 - **Route setter** : édition des prises et volumes, matrices TRS, import/export JSON et validation dans un worker.
 
-Les deux blocs de démonstration sont accessibles depuis le sélecteur **Bloc** : compétition courte et psicobloc long. Le mode **Compétition** ajoute un chrono de 60 secondes, des essais et un meilleur temps local.
+Les trois blocs de démonstration sont accessibles depuis le sélecteur **Bloc** : compétition courte, psicobloc long et **Spraywall coloré** pour tester le rendu 3D. Le mode **Compétition** ajoute un chrono de 60 secondes, des essais et un meilleur temps local.
 
 ## Architecture
 
@@ -56,7 +56,13 @@ Le route setter sauvegarde dans `localStorage`, exporte un JSON téléchargeable
 
 ## Vérifications
 
-Les tests Vitest couvrent les matrices, les distances signées aux appuis, l’IK deux os, l’énergie, le placement, la fenêtre zip/chute et la validation des blocs. Le build de production compile aussi le worker de validation.
+Les tests Vitest couvrent les matrices, les distances signées aux appuis, l’IK deux os, l’énergie, le placement, la fenêtre zip/chute, le rig 3D et la validation des blocs.
+
+- `npm run test:physics` : tests du moteur gameplay et de la physique.
+- `npm run test:graphics` : palette, instancing des prises et rig Three.js.
+- `npm run test:browser` : smoke test Playwright du canvas WebGL et du spraywall.
+
+Le build de production compile aussi le worker de validation. La CI exécute ces vérifications, y compris le test navigateur.
 
 ## Limites du prototype
 

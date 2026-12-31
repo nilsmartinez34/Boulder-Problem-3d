@@ -4,22 +4,12 @@ import { composeTRS } from '../domain/matrix';
 import type { BoulderDefinition, ClimberState, HoldDefinition, LimbId, PhysicsFrame, Vec3 } from '../domain/types';
 import { clamp } from '../core/math';
 import { ClimberRig } from './rig';
+import { holdColorHex } from './palette';
 
 export type PickResult =
   | { kind: 'hold'; holdId: string }
   | { kind: 'limb'; limbId: LimbId }
   | null;
-
-const holdColors: Record<string, number> = {
-  bac: 0xf29c38,
-  reglette: 0x5cc8d7,
-  arquée: 0xf06b7d,
-  bidoigt: 0xa98ae8,
-  inversée: 0xf2c14e,
-  plat: 0x7ed6a5,
-  volume: 0x8ea7c1,
-  compression: 0xe58c55,
-};
 
 function clearGroup(group: THREE.Group): void {
   for (const child of [...group.children]) {
@@ -73,6 +63,8 @@ export class BoulderScene {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.id = 'game-canvas';
+    this.renderer.domElement.dataset.engine = 'three.js';
+    this.renderer.domElement.dataset.renderStatus = 'ready';
     container.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
@@ -126,6 +118,8 @@ export class BoulderScene {
 
   setBlock(block: BoulderDefinition, resetCamera = false): void {
     this.block = block;
+    this.renderer.domElement.dataset.holdCount = String(block.holds.length);
+    this.renderer.domElement.dataset.blockStyle = block.style;
     clearGroup(this.wallGroup);
     clearGroup(this.holdsGroup);
     clearGroup(this.volumesGroup);
@@ -152,7 +146,7 @@ export class BoulderScene {
   private buildWall(): void {
     const { width, height } = this.block.wall;
     const wallMaterial = new THREE.MeshStandardMaterial({
-      color: this.block.style === 'psycho' ? 0x8ea9b8 : 0xaebdc9,
+      color: this.block.style === 'spray' ? 0x40536b : this.block.style === 'psycho' ? 0x8ea9b8 : 0xaebdc9,
       roughness: 0.82,
       metalness: 0.04,
     });
@@ -220,7 +214,7 @@ export class BoulderScene {
     this.block.holds.forEach((hold, index) => {
       this.matrix.fromArray(composeTRS(hold.position, hold.rotation, hold.scale));
       mesh.setMatrixAt(index, this.matrix);
-      mesh.setColorAt(index, this.colorForHold(hold));
+      mesh.setColorAt(index, this.colorForHold(hold, index));
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -228,15 +222,15 @@ export class BoulderScene {
     this.holdsGroup.add(mesh);
   }
 
-  private colorForHold(hold: HoldDefinition): THREE.Color {
-    const color = new THREE.Color(holdColors[hold.type] ?? 0xffffff);
+  private colorForHold(hold: HoldDefinition, index: number): THREE.Color {
+    const color = new THREE.Color(holdColorHex(this.block.style, hold, index));
     color.lerp(new THREE.Color(0xf4ead9), hold.chalkWear * 0.35);
     return color;
   }
 
   refreshHoldColors(): void {
     if (!this.holdMesh) return;
-    this.block.holds.forEach((hold, index) => this.holdMesh?.setColorAt(index, this.colorForHold(hold)));
+    this.block.holds.forEach((hold, index) => this.holdMesh?.setColorAt(index, this.colorForHold(hold, index)));
     if (this.holdMesh.instanceColor) this.holdMesh.instanceColor.needsUpdate = true;
   }
 
@@ -283,7 +277,7 @@ export class BoulderScene {
   }
 
   private buildDirections(): void {
-    for (const hold of this.block.holds) {
+    for (const [index, hold] of this.block.holds.entries()) {
       const direction = new THREE.Vector3(hold.directionVector.x, hold.directionVector.y, hold.directionVector.z);
       if (direction.lengthSq() < 1e-6) direction.set(0, -1, 0);
       direction.normalize();
@@ -291,7 +285,7 @@ export class BoulderScene {
         direction,
         new THREE.Vector3(hold.position.x, hold.position.y, hold.position.z + 0.2),
         0.34,
-        holdColors[hold.type] ?? 0xffffff,
+        holdColorHex(this.block.style, hold, index),
         0.1,
         0.055,
       );
