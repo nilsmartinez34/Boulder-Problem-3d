@@ -10,7 +10,7 @@ function isBoulderDefinition(value: unknown): value is BoulderDefinition {
   return block.schemaVersion === 1 &&
     typeof block.id === 'string' &&
     typeof block.name === 'string' &&
-    (block.style === 'comp' || block.style === 'psycho') &&
+    (block.style === 'comp' || block.style === 'psycho' || block.style === 'spray') &&
     (block.mode === 'free' || block.mode === 'competition') &&
     typeof block.wall?.width === 'number' &&
     typeof block.wall?.height === 'number' &&

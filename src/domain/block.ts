@@ -55,21 +55,34 @@ const psychoExtension = (): HoldDefinition[] => [
   makeHold('psycho-top-right', 'Top psyk droit', 'plat', v(0.32, 7.15, 0.1), 0.92, 0.85, ['top', 'hand']),
 ];
 
+const sprayExtension = (): HoldDefinition[] => [
+  makeHold('spray-left-low', 'Spray corail', 'bac', v(-1.15, 1.45, 0.1), 0.82, 0.55, ['hand', 'color']),
+  makeHold('spray-right-low', 'Spray jaune', 'plat', v(1.12, 1.5, 0.08), 0.88, 0.7, ['hand', 'rest', 'color']),
+  makeHold('spray-left-mid', 'Spray vert', 'reglette', v(-1.05, 2.45, 0.08), 0.74, 0.3, ['hand', 'color']),
+  makeHold('spray-right-mid', 'Spray bleu', 'bidoigt', v(1.08, 2.55, 0.08), 0.65, 0.2, ['hand', 'color']),
+  makeHold('spray-left-high', 'Spray violet', 'arquée', v(-0.95, 3.25, 0.08), 0.76, 0.35, ['hand', 'color']),
+  makeHold('spray-right-high', 'Spray orange', 'inversée', v(0.95, 3.35, 0.08), 0.72, 0.3, ['hand', 'color']),
+  makeHold('spray-left-top', 'Spray rose', 'plat', v(-0.9, 4.05, 0.08), 0.9, 0.75, ['hand', 'rest', 'color']),
+  makeHold('spray-right-top', 'Spray cyan', 'plat', v(0.9, 4.05, 0.08), 0.9, 0.75, ['hand', 'rest', 'color']),
+];
+
 export function createDemoBlock(style: BlockStyle = 'comp'): BoulderDefinition {
   const psycho = style === 'psycho';
+  const spray = style === 'spray';
   const holds = compHolds();
   if (psycho) holds.push(...psychoExtension());
+  if (spray) holds.push(...sprayExtension());
   return {
     schemaVersion: 1,
-    id: psycho ? 'demo-psycho' : 'demo-comp',
-    name: psycho ? 'Psicobloc — traversée longue' : 'Démo compétition',
+    id: psycho ? 'demo-psycho' : spray ? 'demo-spray' : 'demo-comp',
+    name: psycho ? 'Psicobloc — traversée longue' : spray ? 'Spraywall — prises colorées' : 'Démo compétition',
     style,
     mode: 'free',
     wall: {
       width: 4,
       height: psycho ? 8 : 5,
-      overhang: psycho ? 0.42 : 0.25,
-      frictionCoeff: 0.82,
+      overhang: psycho ? 0.42 : spray ? 0.18 : 0.25,
+      frictionCoeff: spray ? 0.9 : 0.82,
     },
     holds,
     volumes: [

@@ -1,4 +1,4 @@
-import type { BoulderDefinition, GameMode, LimbId, PhysicsFrame, ValidationReport } from '../domain/types';
+import type { BoulderDefinition, BlockStyle, GameMode, LimbId, PhysicsFrame, ValidationReport } from '../domain/types';
 
 export interface HudCallbacks {
   onLimbSelect: (limbId: LimbId) => void;
@@ -8,7 +8,7 @@ export interface HudCallbacks {
   onReset: () => void;
   onCheckpoint: () => void;
   onRestoreCheckpoint: () => void;
-  onStyleChange: (style: 'comp' | 'psycho') => void;
+  onStyleChange: (style: BlockStyle) => void;
   onModeChange: (mode: GameMode) => void;
   onFallReset: () => void;
 }
@@ -66,7 +66,7 @@ export class Hud {
     byId<HTMLButtonElement>('fall-reset').addEventListener('click', callbacks.onFallReset);
     byId<HTMLButtonElement>('checkpoint').addEventListener('click', callbacks.onCheckpoint);
     byId<HTMLButtonElement>('restore-checkpoint').addEventListener('click', callbacks.onRestoreCheckpoint);
-    this.styleSelect.addEventListener('change', () => callbacks.onStyleChange(this.styleSelect.value as 'comp' | 'psycho'));
+    this.styleSelect.addEventListener('change', () => callbacks.onStyleChange(this.styleSelect.value as BlockStyle));
     this.modeSelect.addEventListener('change', () => callbacks.onModeChange(this.modeSelect.value as GameMode));
   }
 
@@ -75,9 +75,11 @@ export class Hud {
     this.modeSelect.value = block.mode;
     this.blockName.textContent = block.name;
     this.readTitle.textContent = block.name;
-    this.readDescription.textContent = block.style === 'psycho'
-      ? 'Traversée longue : gestionez la pompe, les repos et le plouf au-dessus de l’eau.'
-      : 'Orbite et zoomez pour analyser les appuis. Les flèches indiquent la traction optimale.';
+    this.readDescription.textContent = block.style === 'spray'
+      ? 'Spraywall : un mur de test aux prises colorées pour valider le rendu 3D et le gameplay.'
+      : block.style === 'psycho'
+        ? 'Traversée longue : gestionez la pompe, les repos et le plouf au-dessus de l’eau.'
+        : 'Orbite et zoomez pour analyser les appuis. Les flèches indiquent la traction optimale.';
   }
 
   update(frame: PhysicsFrame, block: BoulderDefinition, selectedLimb: LimbId, attempt: number, elapsed: number): void {
