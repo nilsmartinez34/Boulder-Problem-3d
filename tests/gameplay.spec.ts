@@ -23,3 +23,11 @@ test('renders the spraywall with a live Three.js canvas', async ({ page }) => {
   expect(dimensions.height).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test('applies a push with the selected foot', async ({ page }) => {
+  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await page.locator('[data-limb="leftFoot"]').click();
+  await page.locator('[data-force="push"]').click();
+  await expect(page.locator('#toast')).toHaveClass(/visible/);
+  await expect(page.locator('#toast')).toHaveText('Poussée avec pied gauche.');
+});

@@ -3,6 +3,7 @@ import type {
   ActionResult,
   BoulderDefinition,
   ClimberState,
+  ForceDirection,
   LimbId,
   PhysicsFrame,
   Vec3,
@@ -13,7 +14,11 @@ import {
   copyVec3,
   distanceVec3,
   lerp,
+  lengthVec3,
+  normalizeVec3,
+  scaleVec3,
   signedSupportDistance,
+  subVec3,
   vec3,
 } from './math';
 
@@ -120,12 +125,16 @@ export function createClimberState(block: BoulderDefinition): ClimberState {
   return state;
 }
 
-export function limbRoot(state: ClimberState, limbId: LimbId): Vec3 {
+export function limbRootAt(com: Vec3, limbId: LimbId): Vec3 {
   const side = limbId === 'leftHand' || limbId === 'leftFoot' ? -1 : 1;
   const hand = limbId === 'leftHand' || limbId === 'rightHand';
   return hand
-    ? vec3(state.com.x + side * 0.22, state.com.y + 0.28, state.com.z + 0.04)
-    : vec3(state.com.x + side * 0.14, state.com.y - 0.14, state.com.z + 0.04);
+    ? vec3(com.x + side * 0.22, com.y + 0.28, com.z + 0.04)
+    : vec3(com.x + side * 0.14, com.y - 0.14, com.z + 0.04);
+}
+
+export function limbRoot(state: ClimberState, limbId: LimbId): Vec3 {
+  return limbRootAt(state.com, limbId);
 }
 
 export function limbReach(block: BoulderDefinition, limbId: LimbId): number {
@@ -211,6 +220,83 @@ export function moveLimbToPoint(
   shiftCoMTowardLimbs(state);
   rebuildSupportHull(state, block);
   return { ok: true, message: technique === 'flag' ? 'Drapeau posé.' : 'Adhérence sur le mur.' };
+}
+
+export function moveClimberBody(state: ClimberState, block: BoulderDefinition, target: Vec3): ActionResult {
+  if (state.falling) return { ok: false, message: 'Le grimpeur est en chute.' };
+  const delta = subVec3(target, state.com);
+  const distance = lengthVec3(delta);
+  if (distance < 0.015) return { ok: true, message: 'Buste déjà positionné.' };
+
+  const maxStep = 0.32;
+  const limitedDelta = distance > maxStep ? scaleVec3(delta, maxStep / distance) : delta;
+  const desired = vec3(
+    clamp(state.com.x + limitedDelta.x, -block.wall.width / 2 + 0.24, block.wall.width / 2 - 0.24),
+    clamp(state.com.y + limitedDelta.y, 0.35, block.wall.height - 0.25),
+    clamp(state.com.z + limitedDelta.z, 0.18, 0.68),
+  );
+  const actualDistance = distanceVec3(state.com, desired);
+  if (actualDistance < 0.005) return { ok: true, message: 'Buste déjà positionné.' };
+
+  for (const limbId of LIMB_IDS) {
+    const reachDistance = distanceVec3(limbRootAt(desired, limbId), state.limbs[limbId].target);
+    if (reachDistance > limbReach(block, limbId) * 1.12) {
+      return { ok: false, message: `${limbLabel[limbId]} sera hors de portée.` };
+    }
+  }
+
+  const cost = actualDistance * 4.5 + 0.6;
+  if (state.energy <= cost) return { ok: false, message: 'Énergie insuffisante pour déplacer le buste.' };
+  const previousSupport = signedSupportDistance(state.supportHull, state.com);
+  state.com.x = desired.x;
+  state.com.y = desired.y;
+  state.com.z = desired.z;
+  const supportImprovement = signedSupportDistance(state.supportHull, state.com) - previousSupport;
+  state.energy = clamp(state.energy - cost, 0, 100);
+  state.movement = 0.35;
+  if (supportImprovement > 0) {
+    state.slipProgress = clamp(state.slipProgress - supportImprovement * 0.65, 0, 1);
+    state.slipRisk *= 0.92;
+  } else if (supportImprovement < 0) {
+    state.slipProgress = clamp(state.slipProgress - supportImprovement * 0.25, 0, 1);
+  }
+  return {
+    ok: true,
+    message: distance > maxStep ? 'Buste déplacé à la limite de sa portée.' : 'Buste déplacé — posture recalculée.',
+  };
+}
+
+export function applyLimbForce(
+  state: ClimberState,
+  block: BoulderDefinition,
+  limbId: LimbId,
+  force: ForceDirection,
+): ActionResult {
+  if (state.falling) return { ok: false, message: 'Le grimpeur est en chute.' };
+  const limb = state.limbs[limbId];
+  if (!limb.holdId && !limb.flagging && !limb.smearing) {
+    return { ok: false, message: 'Placez d’abord ce membre sur un appui.' };
+  }
+  const root = limbRoot(state, limbId);
+  const towardLimb = subVec3(limb.target, root);
+  if (lengthVec3(towardLimb) < 0.05) return { ok: false, message: 'Aucun angle d’effort disponible.' };
+  const direction = force === 'pull' ? normalizeVec3(towardLimb) : scaleVec3(normalizeVec3(towardLimb), -1);
+  const hand = limbId === 'leftHand' || limbId === 'rightHand';
+  const hold = findHold(block, limb.holdId);
+  const quality = hold?.gripQuality ?? block.wall.frictionCoeff;
+  const step = (hand ? 0.16 : 0.13) * (0.75 + quality * 0.35);
+  const result = moveClimberBody(state, block, vec3(
+    state.com.x + direction.x * step,
+    state.com.y + direction.y * step,
+    state.com.z + direction.z * step,
+  ));
+  if (!result.ok) return result;
+
+  state.energy = clamp(state.energy - (hand ? 1.2 : 0.8), 0, 100);
+  state.slipProgress = clamp(state.slipProgress - (force === 'pull' ? 0.1 : 0.07) * quality, 0, 1);
+  state.slipRisk *= 0.88;
+  const action = force === 'pull' ? 'Traction' : 'Poussée';
+  return { ok: true, message: `${action} avec ${limbLabel[limbId].toLowerCase()}.` };
 }
 
 export function isTopCompleted(state: ClimberState, block: BoulderDefinition): boolean {

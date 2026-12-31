@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { composeTRS } from '../domain/matrix';
 import type { BoulderDefinition, ClimberState, HoldDefinition, LimbId, PhysicsFrame, Vec3 } from '../domain/types';
 import { clamp } from '../core/math';
@@ -14,7 +15,19 @@ import { createWallTextureSet, createHoldTextureSet, type ProceduralTextureSet }
 export type PickResult =
   | { kind: 'hold'; holdId: string }
   | { kind: 'limb'; limbId: LimbId }
+  | { kind: 'torso' }
   | null;
+
+const holdShapeScale: Record<HoldDefinition['type'], Vec3> = {
+  bac: { x: 1.15, y: 0.78, z: 0.9 },
+  reglette: { x: 1.08, y: 0.46, z: 0.68 },
+  arquée: { x: 0.92, y: 1.08, z: 0.82 },
+  bidoigt: { x: 0.76, y: 0.76, z: 1.12 },
+  inversée: { x: 1.02, y: 0.72, z: 1.18 },
+  plat: { x: 1.24, y: 0.38, z: 0.92 },
+  volume: { x: 1.3, y: 1.3, z: 1.3 },
+  compression: { x: 0.9, y: 1.18, z: 0.78 },
+};
 
 function clearGroup(group: THREE.Group): void {
   for (const child of [...group.children]) {
@@ -48,7 +61,9 @@ export class BoulderScene {
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
   private readonly wallPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  private readonly bodyPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.48);
   private readonly intersection = new THREE.Vector3();
+  private comZ = 0.48;
   private readonly matrix = new THREE.Matrix4();
   private readonly dummy = new THREE.Object3D();
   private readonly dragMarker: THREE.Mesh;
@@ -60,6 +75,7 @@ export class BoulderScene {
   private holdTextures: ProceduralTextureSet | null = null;
   private composer: EffectComposer;
   private ssaoPass: SSAOPass;
+  private environmentTarget: THREE.WebGLRenderTarget | null = null;
 
   constructor(container: HTMLElement, block: BoulderDefinition) {
     this.container = container;
@@ -69,7 +85,7 @@ export class BoulderScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.16;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.id = 'game-canvas';
     this.renderer.domElement.dataset.engine = 'three.js';
@@ -86,6 +102,13 @@ export class BoulderScene {
 
     this.scene.background = new THREE.Color(0x101923);
     this.scene.fog = new THREE.FogExp2(0x101923, 0.035);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.environmentTarget = pmrem.fromScene(room, 0.04);
+    this.scene.environment = this.environmentTarget.texture;
+    this.scene.environmentIntensity = 0.35;
+    room.dispose();
+    pmrem.dispose();
     this.scene.add(this.wallGroup, this.holdsGroup, this.volumesGroup, this.markersGroup, this.directionsGroup, this.rig.group);
     this.addLights();
 
@@ -115,12 +138,12 @@ export class BoulderScene {
   }
 
   private addLights(): void {
-    const hemisphere = new THREE.HemisphereLight(0xc9e6ff, 0x26303b, 1.5);
+    const hemisphere = new THREE.HemisphereLight(0xc9e6ff, 0x26303b, 1.15);
     this.scene.add(hemisphere);
-    const key = new THREE.DirectionalLight(0xffe5c4, 3.2);
+    const key = new THREE.DirectionalLight(0xffe5c4, 3.4);
     key.position.set(-3, 7, 5);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 20;
     key.shadow.camera.left = -5;
@@ -128,10 +151,14 @@ export class BoulderScene {
     key.shadow.camera.top = 9;
     key.shadow.camera.bottom = -2;
     key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.025;
     this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x5ea4ff, 1.1);
+    const rim = new THREE.DirectionalLight(0x5ea4ff, 1.35);
     rim.position.set(4, 3, -2);
     this.scene.add(rim);
+    const fill = new THREE.DirectionalLight(0xb8d8ff, 0.65);
+    fill.position.set(2, 1, 6);
+    this.scene.add(fill);
   }
 
   setBlock(block: BoulderDefinition, resetCamera = false): void {
@@ -163,8 +190,8 @@ export class BoulderScene {
 
   resetCamera(): void {
     const height = this.block.wall.height;
-    this.camera.position.set(0, height * 0.48, Math.max(6, height * 1.05));
-    this.controls.target.set(0, height * 0.48, 0);
+    this.camera.position.set(0, height * 0.42, Math.max(7.2, height * 1.18));
+    this.controls.target.set(0, height * 0.42, 0);
     this.camera.lookAt(this.controls.target);
     this.controls.update();
   }
@@ -173,8 +200,8 @@ export class BoulderScene {
     const { width, height } = this.block.wall;
     const wallMaterial = new THREE.MeshStandardMaterial({
       color: this.block.style === 'spray' ? 0x40536b : this.block.style === 'psycho' ? 0x8ea9b8 : 0xaebdc9,
-      roughness: 0.82,
-      metalness: 0.04,
+      roughness: 0.76,
+      metalness: 0.06,
       map: this.wallTextures?.map ?? null,
       normalMap: this.wallTextures?.normalMap ?? null,
       normalScale: new THREE.Vector2(0.8, 0.8),
@@ -192,6 +219,29 @@ export class BoulderScene {
     );
     edges.position.copy(wall.position);
     this.wallGroup.add(edges);
+
+    const seamPositions: number[] = [];
+    for (let x = -width / 2 + 1; x < width / 2; x += 1) {
+      seamPositions.push(x, 0, 0.012, x, height, 0.012);
+    }
+    for (let y = 1; y < height; y += 1) {
+      seamPositions.push(-width / 2, y, 0.012, width / 2, y, 0.012);
+    }
+    const seamGeometry = new THREE.BufferGeometry();
+    seamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(seamPositions, 3));
+    this.wallGroup.add(new THREE.LineSegments(
+      seamGeometry,
+      new THREE.LineBasicMaterial({ color: 0x1d2c3a, transparent: true, opacity: 0.55 }),
+    ));
+
+    const railMaterial = new THREE.MeshStandardMaterial({ color: 0x263747, roughness: 0.62, metalness: 0.28 });
+    for (const x of [-width / 2 - 0.035, width / 2 + 0.035]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, height + 0.12, 0.34), railMaterial);
+      rail.position.set(x, height / 2, -0.13);
+      rail.castShadow = true;
+      rail.receiveShadow = true;
+      this.wallGroup.add(rail);
+    }
 
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(60, 60),
@@ -215,52 +265,83 @@ export class BoulderScene {
     const spacing = 0.22;
     const columns = Math.max(1, Math.floor(this.block.wall.width / spacing));
     const rows = Math.max(1, Math.floor(this.block.wall.height / spacing));
-    const geometry = new THREE.CylinderGeometry(0.018, 0.018, 0.012, 8);
+    const count = columns * rows;
+    const geometry = new THREE.CylinderGeometry(0.02, 0.02, 0.016, 12);
     geometry.rotateX(Math.PI / 2);
-    const material = new THREE.MeshStandardMaterial({ color: 0x536575, roughness: 0.9 });
-    const holes = new THREE.InstancedMesh(geometry, material, columns * rows);
+    const material = new THREE.MeshStandardMaterial({ color: 0x354652, roughness: 0.82, metalness: 0.18 });
+    const holes = new THREE.InstancedMesh(geometry, material, count);
+    const rims = new THREE.InstancedMesh(
+      new THREE.TorusGeometry(0.022, 0.003, 6, 12),
+      new THREE.MeshStandardMaterial({ color: 0x536575, roughness: 0.5, metalness: 0.35 }),
+      count,
+    );
     let index = 0;
     for (let row = 0; row < rows; row += 1) {
       for (let column = 0; column < columns; column += 1) {
-        this.dummy.position.set(
-          -this.block.wall.width / 2 + spacing * (column + 0.5),
-          spacing * (row + 0.5),
-          0.006,
-        );
+        const x = -this.block.wall.width / 2 + spacing * (column + 0.5);
+        const y = spacing * (row + 0.5);
+        this.dummy.position.set(x, y, 0.006);
         this.dummy.rotation.set(0, 0, 0);
         this.dummy.scale.set(1, 1, 1);
         this.dummy.updateMatrix();
         holes.setMatrixAt(index, this.dummy.matrix);
+        this.dummy.position.z = 0.015;
+        this.dummy.updateMatrix();
+        rims.setMatrixAt(index, this.dummy.matrix);
         index += 1;
       }
     }
     holes.instanceMatrix.needsUpdate = true;
-    this.wallGroup.add(holes);
+    rims.instanceMatrix.needsUpdate = true;
+    this.wallGroup.add(holes, rims);
   }
 
   private buildHolds(): void {
-    const geometry = new THREE.DodecahedronGeometry(0.14, 0);
-    const material = new THREE.MeshStandardMaterial({
-      roughness: 0.56,
-      metalness: 0.03,
+    const geometry = new THREE.DodecahedronGeometry(0.14, 1);
+    const material = new THREE.MeshPhysicalMaterial({
+      roughness: 0.48,
+      metalness: 0.02,
+      clearcoat: 0.22,
+      clearcoatRoughness: 0.58,
       map: this.holdTextures?.map ?? null,
       normalMap: this.holdTextures?.normalMap ?? null,
-      normalScale: new THREE.Vector2(0.6, 0.6),
+      normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: this.holdTextures?.roughnessMap ?? null,
     });
     const mesh = new THREE.InstancedMesh(geometry, material, this.block.holds.length);
+    const bases = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.09, 0.11, 0.035, 12),
+      new THREE.MeshStandardMaterial({ color: 0x24333f, roughness: 0.72, metalness: 0.12 }),
+      this.block.holds.length,
+    );
+    bases.geometry.rotateX(Math.PI / 2);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    bases.castShadow = true;
+    bases.receiveShadow = true;
     this.holdIds = this.block.holds.map((hold) => hold.id);
     this.block.holds.forEach((hold, index) => {
-      this.matrix.fromArray(composeTRS(hold.position, hold.rotation, hold.scale));
+      const shape = holdShapeScale[hold.type];
+      const scale = {
+        x: hold.scale.x * shape.x,
+        y: hold.scale.y * shape.y,
+        z: hold.scale.z * shape.z,
+      };
+      this.matrix.fromArray(composeTRS(hold.position, hold.rotation, scale));
       mesh.setMatrixAt(index, this.matrix);
       mesh.setColorAt(index, this.colorForHold(hold, index));
+      this.matrix.fromArray(composeTRS(
+        { x: hold.position.x, y: hold.position.y, z: hold.position.z - 0.055 },
+        hold.rotation,
+        { x: hold.scale.x, y: hold.scale.y, z: 1 },
+      ));
+      bases.setMatrixAt(index, this.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    bases.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     this.holdMesh = mesh;
-    this.holdsGroup.add(mesh);
+    this.holdsGroup.add(bases, mesh);
   }
 
   private colorForHold(hold: HoldDefinition, index: number): THREE.Color {
@@ -369,20 +450,27 @@ export class BoulderScene {
   pick(clientX: number, clientY: number): PickResult {
     this.setRay(clientX, clientY);
     const holdHits = this.holdMesh ? this.raycaster.intersectObject(this.holdMesh, false) : [];
-    const limbHits = this.raycaster.intersectObjects([...this.rig.getPickables()], false);
+    const rigHits = this.raycaster.intersectObjects([...this.rig.getPickables()], false);
     const firstHold = holdHits[0];
-    const firstLimb = limbHits[0];
-    if (firstHold && (!firstLimb || firstHold.distance <= firstLimb.distance)) {
+    const firstRigHit = rigHits[0];
+    if (firstHold && (!firstRigHit || firstHold.distance <= firstRigHit.distance)) {
       const holdId = firstHold.instanceId === undefined ? undefined : this.holdIds[firstHold.instanceId];
       return holdId ? { kind: 'hold', holdId } : null;
     }
-    if (firstLimb) return { kind: 'limb', limbId: firstLimb.object.userData.limbId as LimbId };
+    if (firstRigHit) {
+      const limbId = firstRigHit.object.userData.limbId as LimbId | undefined;
+      if (limbId) return { kind: 'limb', limbId };
+      if (firstRigHit.object.userData.bodyPart) return { kind: 'torso' };
+    }
     return null;
   }
 
   pickHold(clientX: number, clientY: number): string | null {
-    const result = this.pick(clientX, clientY);
-    return result?.kind === 'hold' ? result.holdId : null;
+    this.setRay(clientX, clientY);
+    if (!this.holdMesh) return null;
+    const hit = this.raycaster.intersectObject(this.holdMesh, false)[0];
+    if (!hit || hit.instanceId === undefined) return null;
+    return this.holdIds[hit.instanceId] ?? null;
   }
 
   wallPoint(clientX: number, clientY: number, out: Vec3): boolean {
@@ -395,15 +483,30 @@ export class BoulderScene {
     return true;
   }
 
-  showDragMarker(position: Vec3 | null, valid = true): void {
+  bodyPoint(clientX: number, clientY: number, out: Vec3): boolean {
+    this.setRay(clientX, clientY);
+    this.bodyPlane.constant = -this.comZ;
+    const point = this.raycaster.ray.intersectPlane(this.bodyPlane, this.intersection);
+    if (!point) return false;
+    out.x = clamp(point.x, -this.block.wall.width / 2, this.block.wall.width / 2);
+    out.y = clamp(point.y, 0, this.block.wall.height);
+    out.z = this.comZ;
+    return true;
+  }
+
+  showDragMarker(position: Vec3 | null, valid = true, body = false): void {
     this.dragMarker.visible = position !== null;
+    this.dragMarker.scale.setScalar(body ? 1.45 : 1);
     if (position) {
       this.dragMarker.position.set(position.x, position.y, position.z + 0.12);
-      (this.dragMarker.material as THREE.MeshBasicMaterial).color.set(valid ? 0x7df9c4 : 0xf27b7b);
+      (this.dragMarker.material as THREE.MeshBasicMaterial).color.set(
+        body ? 0x71b7e6 : valid ? 0x7df9c4 : 0xf27b7b,
+      );
     }
   }
 
   update(state: ClimberState, frame: PhysicsFrame, deltaSeconds = 1 / 60): void {
+    this.comZ = state.com.z;
     this.rig.update(state);
     this.comMarker.position.set(state.com.x, state.com.y, 0.035);
     const material = this.comMarker.material as THREE.MeshBasicMaterial;
@@ -471,6 +574,8 @@ export class BoulderScene {
   }
 
   dispose(): void {
+    this.environmentTarget?.dispose();
+    this.scene.environment = null;
     this.wallTextures?.map.dispose();
     this.wallTextures?.normalMap.dispose();
     this.wallTextures?.roughnessMap.dispose();

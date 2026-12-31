@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoBlock } from '../domain/block';
 import {
+  applyLimbForce,
   createClimberState,
   createPhysicsFrame,
   isTopCompleted,
+  moveClimberBody,
   placeLimb,
   stepPhysics,
 } from '../core/physics';
@@ -28,6 +30,31 @@ describe('gameplay physics engine', () => {
     const result = placeLimb(state, block, 'leftHand', 'top-left');
     expect(result.ok).toBe(false);
     expect(state.energy).toBe(energy);
+  });
+
+  it('moves the torso within reach and spends energy', () => {
+    const block = createDemoBlock('spray');
+    const state = createClimberState(block);
+    const initial = { ...state.com };
+    const energy = state.energy;
+    const result = moveClimberBody(state, block, {
+      x: initial.x + 0.12,
+      y: initial.y + 0.08,
+      z: initial.z,
+    });
+    expect(result.ok).toBe(true);
+    expect(state.com.x).toBeCloseTo(initial.x + 0.12, 5);
+    expect(state.com.y).toBeCloseTo(initial.y + 0.08, 5);
+    expect(state.energy).toBeLessThan(energy);
+  });
+
+  it('pushes the body away from a foot hold', () => {
+    const block = createDemoBlock('spray');
+    const state = createClimberState(block);
+    const initialY = state.com.y;
+    const result = applyLimbForce(state, block, 'leftFoot', 'push');
+    expect(result.ok).toBe(true);
+    expect(state.com.y).toBeGreaterThan(initialY);
   });
 
   it('requires both top holds for a completed top', () => {

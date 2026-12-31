@@ -57,6 +57,12 @@
           <button data-technique="match" type="button">Match</button>
         </div>
 
+        <div class="section-label">Effort du membre</div>
+        <div class="force-grid">
+          <button data-force="pull" type="button">↑ Tirer</button>
+          <button data-force="push" type="button">↓ Pousser</button>
+        </div>
+
         <div class="session-stats"><span>Essai <b id="attempt-value">1</b></span><span>Temps <b id="timer-value">00:00</b></span></div>
         <div class="button-row three">
           <button id="checkpoint" class="button tiny" type="button">Checkpoint</button>
@@ -129,7 +135,7 @@
 
       <div id="toast" class="toast" role="status"></div>
       <div id="fall-overlay" class="fall-overlay hidden"><div class="fall-card"><span id="fall-title">ZIP !</span><p id="fall-message">Le mouvement s’est terminé.</p><button id="fall-reset" class="button accent" type="button">Revenir au départ</button></div></div>
-      <footer class="help-bar"><span>Click / tap + glisser pour placer un membre</span><span id="drag-state">Sélectionnez un membre</span></footer>
+      <footer class="help-bar"><span>Glissez un membre pour le placer · glissez le buste pour vous déplacer</span><span id="drag-state">Sélectionnez un membre ou glissez le buste</span></footer>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

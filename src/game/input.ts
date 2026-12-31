@@ -6,8 +6,9 @@ export interface InputCallbacks {
   onSelect: (limbId: LimbId) => void;
   onPlace: (limbId: LimbId, holdId: string) => void;
   onWallDrop: (limbId: LimbId, point: Vec3, technique: 'flag' | 'smear') => void;
+  onBodyDrop: (point: Vec3) => void;
   onInteraction: () => void;
-  onDragState: (active: boolean) => void;
+  onDragState: (active: boolean, body?: boolean) => void;
 }
 
 export class ClimbingInput {
@@ -15,6 +16,7 @@ export class ClimbingInput {
   technique: 'flag' | 'smear' = 'flag';
   private enabled = true;
   private dragging = false;
+  private dragBody = false;
   private dragLimb: LimbId | null = null;
   private dragHoldId: string | null = null;
   private dragPoint = vec3();
@@ -56,6 +58,10 @@ export class ClimbingInput {
     if (!this.enabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
     this.callbacks.onInteraction();
     const picked = this.scene.pick(event.clientX, event.clientY);
+    if (picked?.kind === 'torso') {
+      this.beginDrag(null, null, event);
+      return;
+    }
     if (picked?.kind === 'limb') {
       this.selectedLimb = picked.limbId;
       this.limbExplicitlySelected = true;
@@ -89,8 +95,9 @@ export class ClimbingInput {
     return this.selectedLimb;
   }
 
-  private beginDrag(limbId: LimbId, hold: { id: string; position: Vec3 } | null, event: PointerEvent): void {
+  private beginDrag(limbId: LimbId | null, hold: { id: string; position: Vec3 } | null, event: PointerEvent): void {
     this.dragging = true;
+    this.dragBody = limbId === null;
     this.dragLimb = limbId;
     this.dragHoldId = hold?.id ?? null;
     this.activePointer = event.pointerId;
@@ -98,16 +105,26 @@ export class ClimbingInput {
     this.startY = event.clientY;
     this.moved = false;
     if (hold) this.dragPoint = copyVec3(hold.position);
+    else if (this.dragBody) this.scene.bodyPoint(event.clientX, event.clientY, this.dragPoint);
     else this.scene.wallPoint(event.clientX, event.clientY, this.dragPoint);
-    this.scene.showDragMarker(this.dragPoint, true);
+    this.scene.showDragMarker(this.dragPoint, true, this.dragBody);
     this.canvas.setPointerCapture(event.pointerId);
-    this.callbacks.onDragState(true);
+    this.callbacks.onDragState(true, this.dragBody);
     event.preventDefault();
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
-    if (!this.dragging || event.pointerId !== this.activePointer || this.dragLimb === null) return;
+    if (!this.dragging || event.pointerId !== this.activePointer) return;
     if (Math.hypot(event.clientX - this.startX, event.clientY - this.startY) > 4) this.moved = true;
+    if (this.dragBody) {
+      if (this.scene.bodyPoint(event.clientX, event.clientY, this.dragPoint)) {
+        this.dragHoldId = null;
+        this.scene.showDragMarker(this.dragPoint, true, true);
+      }
+      event.preventDefault();
+      return;
+    }
+    if (this.dragLimb === null) return;
     const holdId = this.scene.pickHold(event.clientX, event.clientY);
     const hold = holdId ? this.scene.getHold(holdId) : undefined;
     const foot = this.dragLimb === 'leftFoot' || this.dragLimb === 'rightFoot';
@@ -123,7 +140,16 @@ export class ClimbingInput {
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
-    if (!this.dragging || event.pointerId !== this.activePointer || this.dragLimb === null) return;
+    if (!this.dragging || event.pointerId !== this.activePointer) return;
+    if (this.dragBody) {
+      if (this.moved) this.callbacks.onBodyDrop(copyVec3(this.dragPoint));
+      this.finishDrag(event);
+      return;
+    }
+    if (this.dragLimb === null) {
+      this.finishDrag(event);
+      return;
+    }
     if (this.dragHoldId) {
       this.callbacks.onPlace(this.dragLimb, this.dragHoldId);
     } else if (this.moved && (this.dragLimb === 'leftFoot' || this.dragLimb === 'rightFoot')) {
@@ -139,6 +165,7 @@ export class ClimbingInput {
   private finishDrag(event: PointerEvent): void {
     if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
     this.dragging = false;
+    this.dragBody = false;
     this.dragLimb = null;
     this.dragHoldId = null;
     this.activePointer = null;
@@ -152,6 +179,7 @@ export class ClimbingInput {
       this.canvas.releasePointerCapture(this.activePointer);
     }
     this.dragging = false;
+    this.dragBody = false;
     this.dragLimb = null;
     this.dragHoldId = null;
     this.activePointer = null;

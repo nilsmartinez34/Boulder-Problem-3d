@@ -26,8 +26,8 @@ Un prototype de jeu de bloc 3D dans le navigateur, avec une lecture du mur avant
 | `src/core/validator.ts` | Départ, top, graphe de connectivité, paramètres et estimation de faisabilité. |
 | `src/game/scene.ts` | Renderer PBR, post-traitement SSAO, mur, prises instanciées, volumes, éclairage et lecture. |
 | `src/game/proceduralTextures.ts` | Génération des maps de couleur, normale et rugosité à partir de bruit procédural. |
-| `src/game/rig.ts` | Silhouette du grimpeur et solveur IK visuel. |
-| `src/game/input.ts` | Raycast, picking, drag tactile/souris et placement des membres. |
+| `src/game/rig.ts` | Silhouette capsule du grimpeur, zones de buste pickables et solveur IK visuel. |
+| `src/game/input.ts` | Raycast, picking, drag tactile/souris des membres et du buste. |
 | `src/game/hud.ts` | Énergie, zip, techniques, modes, route setter et rapports. |
 | `src/game/routeSetter.ts` | Éditeur des prises/volumes, import/export et affichage de validation. |
 | `src/game/storage.ts` | Bloc local, checkpoint, meilleurs temps et validation structurelle du JSON. |
@@ -38,18 +38,19 @@ Un prototype de jeu de bloc 3D dans le navigateur, avec une lecture du mur avant
 
 ## Boucle de jeu
 
-1. Le pointeur sélectionne un membre ou une prise par raycast.
-2. Le drag projette le pointeur sur le mur ou sur une prise candidate.
+1. Le pointeur sélectionne un membre, une prise ou le buste par raycast.
+2. Le drag projette le pointeur sur le mur, une prise candidate ou le plan du CoM pour le buste.
 3. Au relâchement, la portée anatomique, le coût d’énergie et le type de prise sont vérifiés.
-4. `stepPhysics` met à jour le CoM, l’énergie et le risque de glissade avec hystérésis.
-5. Si le CoM quitte l’enveloppe des appuis, la fenêtre zip s’ouvre. Une technique ou un nouveau placement peut la refermer.
-6. À `slipProgress >= 1`, le grimpeur entre en chute ; en psicobloc, l’écran indique le plouf.
+4. Les boutons Tirer/Pousser appliquent un effort directionnel avec le membre sélectionné.
+5. `stepPhysics` met à jour le CoM, l’énergie et le risque de glissade avec hystérésis.
+6. Si le CoM quitte l’enveloppe des appuis, la fenêtre zip s’ouvre. Une technique ou un nouveau placement peut la refermer.
+7. À `slipProgress >= 1`, le grimpeur entre en chute ; en psicobloc, l’écran indique le plouf.
 
 La boucle de rendu réutilise les objets scratch du solveur et ne crée pas de tableau dans `requestAnimationFrame`. Les allocations de validation et d’édition sont hors de cette boucle.
 
 ## Rendu
 
-`BoulderScene` configure le renderer WebGL2, les ombres douces PCF, le tonemapping ACES, la sortie sRGB et le DPR plafonné à 2. Les textures procédurales sont régénérées à chaque changement de bloc et libérées lors du remplacement ou de la destruction de la scène. Le pipeline `EffectComposer` enchaîne `RenderPass`, `SSAOPass` et `OutputPass`.
+`BoulderScene` configure le renderer WebGL2, les ombres douces PCF, le tonemapping ACES, la sortie sRGB et le DPR plafonné à 2. Un environnement `RoomEnvironment` préfiltré fournit l’éclairage PBR sans ressource externe. Les textures procédurales sont régénérées à chaque changement de bloc et libérées lors du remplacement ou de la destruction de la scène. Le pipeline `EffectComposer` enchaîne `RenderPass`, `SSAOPass` et `OutputPass`.
 
 Voir [`RENDERING.md`](./RENDERING.md) pour les paramètres et les limites.
 

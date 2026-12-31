@@ -5,16 +5,18 @@
 `src/game/scene.ts` configure un `WebGLRenderer` Three.js avec :
 
 - WebGL2 et anti-aliasing ;
-- `ACESFilmicToneMapping` avec exposition `1.08` ;
+- `ACESFilmicToneMapping` avec exposition `1.16` ;
 - sortie `SRGBColorSpace` ;
 - DPR plafonné à `2` ;
 - ombres douces `PCFSoftShadowMap`.
 
-La scène utilise un fond coloré, un `FogExp2` discret, une `HemisphereLight`, une lumière directionnelle key avec ombre et une lumière rim. La caméra est une `PerspectiveCamera` pilotée par `OrbitControls` en mode Lecture.
+La scène utilise un fond coloré, un `FogExp2` discret, une `HemisphereLight`, une lumière directionnelle key avec ombre `2048 x 2048`, une lumière rim et une lumière de remplissage. Un `RoomEnvironment` préfiltré avec `PMREMGenerator` fournit un environnement PBR local, sans HDRI externe. La caméra est une `PerspectiveCamera` pilotée par `OrbitControls` en mode Lecture ; le cadrage initial conserve le grimpeur et le mur visibles.
 
 ## Matériaux PBR
 
-Le mur, le sol et les prises utilisent `MeshStandardMaterial`. Le mur et les prises ont des couleurs adaptées au style du bloc, une rugosité de base et une faible métalité. Les prises sont dessinées avec `InstancedMesh` et une couleur par instance ; les trous du mur sont également instanciés.
+Le mur et le sol utilisent `MeshStandardMaterial`. Les prises utilisent `MeshPhysicalMaterial` avec un clearcoat discret, des normal maps et une couleur par instance. Leur géométrie et leurs échelles varient selon la famille (`bac`, `reglette`, `plat`, etc.), tout en respectant la matrice TRS du route setter. Les prises et leurs bases sont dessinées avec `InstancedMesh`.
+
+Le mur ajoute des joints de panneaux, des rails latéraux et des trous avec inserts métalliques discrets, également instanciés. Le grimpeur utilise des capsules pour le torse et les segments, des ellipsoïdes pour le bassin, la poitrine et la tête, ainsi que des mains et chaussures distinctes.
 
 ## Textures procédurales
 
@@ -46,7 +48,7 @@ Le splash psicobloc est un `THREE.Points` avec vitesses et durée de vie. Il est
 
 ## Performance
 
-- `InstancedMesh` pour les prises et les trous.
+- `InstancedMesh` pour les prises, leurs bases, les trous et leurs inserts.
 - Géométries et matériaux partagés lorsque possible.
 - Ombres limitées au mur et au grimpeur.
 - Pas d’allocation de tableau dans la boucle de physique/rendu.

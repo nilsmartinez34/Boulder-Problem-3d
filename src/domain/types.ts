@@ -104,6 +104,7 @@ export interface PhysicsFrame {
 }
 
 export type TechniqueId = 'flag' | 'smear' | 'dropKnee' | 'hipRotation' | 'match';
+export type ForceDirection = 'pull' | 'push';
 
 export interface ActionResult {
   ok: boolean;

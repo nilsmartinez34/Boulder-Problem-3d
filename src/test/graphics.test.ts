@@ -28,13 +28,14 @@ describe('graphic engine', () => {
     material.dispose();
   });
 
-  it('builds and updates a 3D rig with four pickable limbs', () => {
+  it('builds and updates a 3D rig with four pickable limbs and a draggable torso', () => {
     const block = createDemoBlock('spray');
     const state = createClimberState(block);
     const rig = new ClimberRig();
     rig.update(state);
-    expect(rig.getPickables()).toHaveLength(16);
-    expect(rig.group.children.length).toBeGreaterThan(16);
+    expect(rig.getPickables()).toHaveLength(19);
+    expect(rig.getPickables().filter((part) => part.userData.bodyPart === true)).toHaveLength(3);
+    expect(rig.group.children.length).toBeGreaterThan(19);
     for (const part of rig.getPickables()) {
       expect(Number.isFinite(part.position.x)).toBe(true);
       expect(Number.isFinite(part.position.y)).toBe(true);

@@ -1,8 +1,9 @@
-import type { BoulderDefinition, BlockStyle, GameMode, LimbId, PhysicsFrame, ValidationReport } from '../domain/types';
+import type { BoulderDefinition, BlockStyle, ForceDirection, GameMode, LimbId, PhysicsFrame, ValidationReport } from '../domain/types';
 
 export interface HudCallbacks {
   onLimbSelect: (limbId: LimbId) => void;
   onTechnique: (technique: 'flag' | 'smear' | 'dropKnee' | 'hipRotation' | 'match') => void;
+  onForce: (force: ForceDirection) => void;
   onReadMode: () => void;
   onRouteSetter: () => void;
   onReset: () => void;
@@ -23,6 +24,13 @@ function formatTime(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(whole / 60)).padStart(2, '0')}:${String(whole % 60).padStart(2, '0')}`;
 }
+
+const limbLabels: Record<LimbId, string> = {
+  leftHand: 'Main G',
+  rightHand: 'Main D',
+  leftFoot: 'Pied G',
+  rightFoot: 'Pied D',
+};
 
 export class Hud {
   private readonly energyValue = byId<HTMLOutputElement>('energy-value');
@@ -49,16 +57,21 @@ export class Hud {
   private readonly bestTimeElement = byId<HTMLDivElement>('best-time');
   private readonly limbButtons: HTMLButtonElement[];
   private readonly techniqueButtons: HTMLButtonElement[];
+  private readonly forceButtons: HTMLButtonElement[];
   private toastTimeout: number | undefined;
 
   constructor(callbacks: HudCallbacks) {
     this.limbButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-limb]'));
     this.techniqueButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-technique]'));
+    this.forceButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-force]'));
     this.limbButtons.forEach((button) => {
       button.addEventListener('click', () => callbacks.onLimbSelect(button.dataset.limb as LimbId));
     });
     this.techniqueButtons.forEach((button) => {
       button.addEventListener('click', () => callbacks.onTechnique(button.dataset.technique as 'flag' | 'smear' | 'dropKnee' | 'hipRotation' | 'match'));
+    });
+    this.forceButtons.forEach((button) => {
+      button.addEventListener('click', () => callbacks.onForce(button.dataset.force as ForceDirection));
     });
     this.readButton.addEventListener('click', callbacks.onReadMode);
     this.routeButton.addEventListener('click', callbacks.onRouteSetter);
@@ -115,8 +128,10 @@ export class Hud {
     this.routeButton.classList.toggle('accent', open);
   }
 
-  setDragState(active: boolean, limbId?: LimbId): void {
-    this.dragState.textContent = active && limbId ? `Drag : ${limbId}` : 'Sélectionnez un membre';
+  setDragState(active: boolean, limbId?: LimbId, body = false): void {
+    if (active && body) this.dragState.textContent = 'Drag : buste — relâcher pour déplacer';
+    else if (active && limbId) this.dragState.textContent = `Drag : ${limbLabels[limbId]}`;
+    else this.dragState.textContent = 'Sélectionnez un membre ou glissez le buste';
   }
 
   setTechniqueActive(technique: 'flag' | 'smear'): void {

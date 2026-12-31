@@ -55,13 +55,14 @@ select:focus, input:focus { border-color: var(--mint); box-shadow: 0 0 0 2px rgb
 .zip-readout.danger { color: #ffb0a6; }
 .section-label { margin-top: 17px; margin-bottom: 8px; }
 .limb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.limb-button, .technique-grid button { border: 1px solid var(--line); border-radius: 7px; color: #b9cbd7; background: rgba(255, 255, 255, 0.035); padding: 8px 6px; font-size: 11px; text-align: left; }
+.limb-button, .technique-grid button, .force-grid button { border: 1px solid var(--line); border-radius: 7px; color: #b9cbd7; background: rgba(255, 255, 255, 0.035); padding: 8px 6px; font-size: 11px; text-align: left; }
 .limb-button span { display: inline-block; width: 20px; color: var(--mint); font-size: 16px; }
 .limb-button.selected { color: #10251f; background: var(--mint); border-color: var(--mint); font-weight: 750; }
 .limb-button.selected span { color: #10251f; }
-.technique-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.technique-grid, .force-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .technique-grid button:last-child { grid-column: 1 / -1; }
-.technique-grid button:hover, .technique-grid button.active { color: var(--mint); border-color: rgba(113, 230, 193, 0.6); }
+.technique-grid button:hover, .technique-grid button.active, .force-grid button:hover { color: var(--mint); border-color: rgba(113, 230, 193, 0.6); }
+.force-grid button { text-align: center; color: var(--mint); }
 .session-stats { display: flex; justify-content: space-between; margin-top: 16px; color: var(--muted); font-size: 11px; }
 .session-stats b { color: #e9f1f7; font-variant-numeric: tabular-nums; font-weight: 600; }
 .button-row { display: flex; gap: 5px; margin-top: 10px; }

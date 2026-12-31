@@ -5,6 +5,8 @@ Prototype de jeu d’escalade de bloc 3D pour le navigateur, construit avec **Th
 ## Fonctionnalités
 
 - Placement des quatre membres par pointeur, avec portée anatomique et coût d’énergie.
+- Drag-and-drop du buste pour déplacer le CoM sans dépasser la portée des appuis.
+- Traction et poussée avec le membre sélectionné, modulées par la qualité de l’appui.
 - Techniques d’escalade : drapeau, adhérence, drop-knee, rotation de bassin et match.
 - Physics de gameplay lisible : enveloppe d’appuis, repos, glissade, fenêtre zip et chute contrôlée.
 - Modes **Libre** et **Compétition**, chrono de 60 secondes, essais et meilleur temps local.
@@ -40,8 +42,10 @@ npm run test:browser
 
 ## Contrôles
 
-- **Clic / tap + glisser** : sélectionner une prise ou un membre du rig, puis placer le membre.
-- Les boutons **Main G/D** et **Pied G/D** fixent le membre actif ; cliquer directement sur le rig le sélectionne aussi.
+- **Clic / tap + glisser sur une prise ou un membre** : placer le membre sur la cible.
+- **Clic / tap + glisser le buste** : déplacer le CoM dans le plan du mur, avec une limite de portée et un coût d’énergie.
+- **Tirer / Pousser** : appliquer un effort avec le membre actif ; les boutons **Main G/D** et **Pied G/D** le choisissent.
+- Cliquer directement sur le rig sélectionne aussi un membre.
 - **Lecture** : orbite, zoom et panoramique via `OrbitControls`, vecteurs de traction et repères départ/top.
 - **Drapeau / Adhérence** : avec un pied actif, appliquer la technique ou la choisir avant de déposer le pied sur le mur.
 - **Drop-knee / Bassin** : rapprocher le CoM du mur et modifier la posture.
@@ -68,7 +72,7 @@ Le domaine de jeu ne dépend pas de Three.js. La physique réutilise l’envelop
 
 ## Rendu 3D
 
-Le renderer utilise WebGL2, l’anti-aliasing, `ACESFilmicToneMapping`, la sortie sRGB et un DPR plafonné à 2. Le mur, le sol et les prises utilisent des matériaux PBR avec des textures générées procéduralement au chargement du bloc. Le pipeline `EffectComposer` ajoute un passage SSAO avant `OutputPass`.
+Le renderer utilise WebGL2, l’anti-aliasing, `ACESFilmicToneMapping`, la sortie sRGB et un DPR plafonné à 2. Le mur, le sol et les prises utilisent des matériaux PBR avec des textures générées procéduralement au chargement du bloc. Un environnement `RoomEnvironment` préfiltré améliore les reflets sans fichier externe. Le rig utilise des segments capsules, des mains et des chaussures distinctes. Les prises varient selon leur famille et le mur ajoute des joints de panneaux, des rails et des inserts discrets. Le pipeline `EffectComposer` ajoute un passage SSAO avant `OutputPass`.
 
 Détails du pipeline, des textures et des performances : [`docs/RENDERING.md`](docs/RENDERING.md).
 

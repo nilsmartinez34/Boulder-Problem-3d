@@ -1,7 +1,17 @@
 import './styles.css';
 import { createDemoBlock } from './domain/block';
-import type { BoulderDefinition, LimbId, TechniqueId, ValidationReport } from './domain/types';
-import { createClimberState, createPhysicsFrame, isTopCompleted, moveLimbToPoint, placeLimb, rebuildSupportHull, stepPhysics } from './core/physics';
+import type { BoulderDefinition, ForceDirection, LimbId, TechniqueId, ValidationReport } from './domain/types';
+import {
+  applyLimbForce,
+  createClimberState,
+  createPhysicsFrame,
+  isTopCompleted,
+  moveClimberBody,
+  moveLimbToPoint,
+  placeLimb,
+  rebuildSupportHull,
+  stepPhysics,
+} from './core/physics';
 import { applyTechnique } from './core/techniques';
 import { BoulderScene } from './game/scene';
 import { ClimbingInput } from './game/input';
@@ -42,6 +52,7 @@ const hud = new Hud({
     hud.setDragState(false, limbId);
   },
   onTechnique: (technique) => handleTechnique(technique),
+  onForce: (force) => handleForce(force),
   onReadMode: () => toggleReadMode(),
   onRouteSetter: () => toggleRouteSetter(),
   onReset: () => resetGame(),
@@ -100,8 +111,13 @@ input = new ClimbingInput(scene.renderer.domElement, scene, {
     hud.toast(result.message);
     if (result.ok) scene.refreshHoldColors();
   },
+  onBodyDrop: (point) => {
+    const result = moveClimberBody(state, block, point);
+    hud.toast(result.message);
+    if (result.ok) checkTop();
+  },
   onInteraction: () => audio.unlock(),
-  onDragState: (active) => hud.setDragState(active, selectedLimb),
+  onDragState: (active, body) => hud.setDragState(active, selectedLimb, body),
 });
 
 routeSetter = new RouteSetterController({
@@ -191,6 +207,16 @@ function handleTechnique(technique: TechniqueId): void {
     input.setTechnique(technique);
     hud.setTechniqueActive(technique);
   }
+  hud.toast(result.message);
+  if (result.ok) {
+    scene.refreshHoldColors();
+    checkTop();
+  }
+}
+
+function handleForce(force: ForceDirection): void {
+  audio.unlock();
+  const result = applyLimbForce(state, block, selectedLimb, force);
   hud.toast(result.message);
   if (result.ok) {
     scene.refreshHoldColors();
