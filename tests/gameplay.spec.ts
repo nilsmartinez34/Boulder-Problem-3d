@@ -31,3 +31,22 @@ test('applies a push with the selected foot', async ({ page }) => {
   await expect(page.locator('#toast')).toHaveClass(/visible/);
   await expect(page.locator('#toast')).toHaveText('Poussée avec pied gauche.');
 });
+
+test('hides and restores the command panel in portrait mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+
+  const panel = page.locator('#hud-panel');
+  const toggle = page.locator('#hud-toggle');
+  await expect(panel).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toHaveText('Commandes');
+
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});

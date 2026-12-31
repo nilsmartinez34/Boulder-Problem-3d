@@ -32,44 +32,47 @@
         </div>
       </header>
 
-      <aside class="panel hud-panel">
-        <div class="panel-kicker">SESSION / <span id="block-name">Démo</span></div>
-        <div class="metric"><span>ÉNERGIE</span><output id="energy-value">100</output></div>
-        <div class="meter"><div id="energy-bar" class="meter-fill energy"></div></div>
-        <div class="metric"><span>GLISSADE / ZIP</span><output id="slip-value">0%</output></div>
-        <div class="meter"><div id="slip-bar" class="meter-fill slip"></div></div>
-        <div id="zip-readout" class="zip-readout">Appuis stables</div>
+      <div class="hud-dock">
+        <aside id="hud-panel" class="panel hud-panel">
+          <div class="panel-kicker">SESSION / <span id="block-name">Démo</span></div>
+          <div class="metric"><span>ÉNERGIE</span><output id="energy-value">100</output></div>
+          <div class="meter"><div id="energy-bar" class="meter-fill energy"></div></div>
+          <div class="metric"><span>GLISSADE / ZIP</span><output id="slip-value">0%</output></div>
+          <div class="meter"><div id="slip-bar" class="meter-fill slip"></div></div>
+          <div id="zip-readout" class="zip-readout">Appuis stables</div>
 
-        <div class="section-label">Membre sélectionné</div>
-        <div class="limb-grid">
-          <button class="limb-button selected" data-limb="leftHand" type="button"><span>↖</span>Main G</button>
-          <button class="limb-button" data-limb="rightHand" type="button"><span>↗</span>Main D</button>
-          <button class="limb-button" data-limb="leftFoot" type="button"><span>↙</span>Pied G</button>
-          <button class="limb-button" data-limb="rightFoot" type="button"><span>↘</span>Pied D</button>
-        </div>
+          <div class="section-label">Membre sélectionné</div>
+          <div class="limb-grid">
+            <button class="limb-button selected" data-limb="leftHand" type="button"><span>↖</span>Main G</button>
+            <button class="limb-button" data-limb="rightHand" type="button"><span>↗</span>Main D</button>
+            <button class="limb-button" data-limb="leftFoot" type="button"><span>↙</span>Pied G</button>
+            <button class="limb-button" data-limb="rightFoot" type="button"><span>↘</span>Pied D</button>
+          </div>
 
-        <div class="section-label">Techniques</div>
-        <div class="technique-grid">
-          <button data-technique="flag" type="button">Drapeau</button>
-          <button data-technique="smear" type="button">Adhérence</button>
-          <button data-technique="dropKnee" type="button">Drop-knee</button>
-          <button data-technique="hipRotation" type="button">Bassin</button>
-          <button data-technique="match" type="button">Match</button>
-        </div>
+          <div class="section-label">Techniques</div>
+          <div class="technique-grid">
+            <button data-technique="flag" type="button">Drapeau</button>
+            <button data-technique="smear" type="button">Adhérence</button>
+            <button data-technique="dropKnee" type="button">Drop-knee</button>
+            <button data-technique="hipRotation" type="button">Bassin</button>
+            <button data-technique="match" type="button">Match</button>
+          </div>
 
-        <div class="section-label">Effort du membre</div>
-        <div class="force-grid">
-          <button data-force="pull" type="button">↑ Tirer</button>
-          <button data-force="push" type="button">↓ Pousser</button>
-        </div>
+          <div class="section-label">Effort du membre</div>
+          <div class="force-grid">
+            <button data-force="pull" type="button">↑ Tirer</button>
+            <button data-force="push" type="button">↓ Pousser</button>
+          </div>
 
-        <div class="session-stats"><span>Essai <b id="attempt-value">1</b></span><span>Temps <b id="timer-value">00:00</b></span></div>
-        <div class="button-row three">
-          <button id="checkpoint" class="button tiny" type="button">Checkpoint</button>
-          <button id="restore-checkpoint" class="button tiny" type="button">Restaurer</button>
-          <button id="reset" class="button tiny danger" type="button">Reset</button>
-        </div>
-      </aside>
+          <div class="session-stats"><span>Essai <b id="attempt-value">1</b></span><span>Temps <b id="timer-value">00:00</b></span></div>
+          <div class="button-row three">
+            <button id="checkpoint" class="button tiny" type="button">Checkpoint</button>
+            <button id="restore-checkpoint" class="button tiny" type="button">Restaurer</button>
+            <button id="reset" class="button tiny danger" type="button">Reset</button>
+          </div>
+        </aside>
+        <button id="hud-toggle" class="hud-toggle" type="button" aria-expanded="true" aria-controls="hud-panel" aria-label="Masquer les commandes">Masquer</button>
+      </div>
 
       <aside class="panel read-panel" id="read-panel">
         <div class="panel-kicker">LECTURE DU BLOC</div>

@@ -33,6 +33,8 @@ const limbLabels: Record<LimbId, string> = {
 };
 
 export class Hud {
+  private readonly panel = byId<HTMLElement>('hud-panel');
+  private readonly panelToggle = byId<HTMLButtonElement>('hud-toggle');
   private readonly energyValue = byId<HTMLOutputElement>('energy-value');
   private readonly energyBar = byId<HTMLDivElement>('energy-bar');
   private readonly slipValue = byId<HTMLOutputElement>('slip-value');
@@ -61,6 +63,9 @@ export class Hud {
   private toastTimeout: number | undefined;
 
   constructor(callbacks: HudCallbacks) {
+    this.panelToggle.addEventListener('click', () => {
+      this.setPanelHidden(!this.panel.classList.contains('hidden'));
+    });
     this.limbButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-limb]'));
     this.techniqueButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-technique]'));
     this.forceButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-force]'));
@@ -81,6 +86,14 @@ export class Hud {
     byId<HTMLButtonElement>('restore-checkpoint').addEventListener('click', callbacks.onRestoreCheckpoint);
     this.styleSelect.addEventListener('change', () => callbacks.onStyleChange(this.styleSelect.value as BlockStyle));
     this.modeSelect.addEventListener('change', () => callbacks.onModeChange(this.modeSelect.value as GameMode));
+  }
+
+  private setPanelHidden(hidden: boolean): void {
+    this.panel.classList.toggle('hidden', hidden);
+    this.panelToggle.classList.toggle('is-hidden', hidden);
+    this.panelToggle.setAttribute('aria-expanded', String(!hidden));
+    this.panelToggle.setAttribute('aria-label', hidden ? 'Afficher les commandes' : 'Masquer les commandes');
+    this.panelToggle.textContent = hidden ? 'Commandes' : 'Masquer';
   }
 
   syncBlock(block: BoulderDefinition): void {

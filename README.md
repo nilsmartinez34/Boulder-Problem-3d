@@ -42,6 +42,7 @@ npm run test:browser
 
 ## Contrôles
 
+- **Commandes sur téléphone** : panneau compact en bas de l’écran ; **Masquer** le retire complètement et **Commandes** le réaffiche.
 - **Clic / tap + glisser sur une prise ou un membre** : placer le membre sur la cible.
 - **Clic / tap + glisser le buste** : déplacer le CoM dans le plan du mur, avec une limite de portée et un coût d’énergie.
 - **Tirer / Pousser** : appliquer un effort avec le membre actif ; les boutons **Main G/D** et **Pied G/D** le choisissent.
