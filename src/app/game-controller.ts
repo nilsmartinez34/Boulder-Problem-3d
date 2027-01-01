@@ -8,7 +8,6 @@ import type {
   LimbId,
   TechniqueId,
   ValidationReport,
-  GameMode,
 } from '../domain/types';
 import {
   applyLimbForce,
@@ -580,22 +579,26 @@ export class GameController {
         const block = progressiveBlocks[selectedBlockIndex];
         if (!block) return;
       
-        this.block = block;
-              // Training mode: true training mode (physics only, no energy/fall)
-              const mode: GameMode = this.selectedHomeMode === 'training' ? 'free' : this.selectedHomeMode;
-        this.block.mode = mode;
+      const training = this.selectedHomeMode === 'training';
+      this.block = block;
+      // L'entraînement est le test physique : pas d'énergie, de glissade ni de chute.
+      this.block.mode = this.selectedHomeMode === 'competition' ? 'competition' : 'free';
+      this.physicsMode = training;
+      this.readMode = false;
       this.attempt = 1;
       this.climbingState = null;
       this.resetState();
+      this.input.setPhysicsMode(this.physicsMode);
       this.scene.setBlock(this.block, true);
-            // Training mode: enable physics mode (no energy, no fall)
-            this.scene.setPhysicsMode(this.selectedHomeMode === 'training', this.state);
+      this.scene.setPhysicsMode(this.physicsMode, this.state);
       this.hud.syncBlock(this.block);
       this.syncBestTime();
       this.routeSetter.refresh();
       this.validateCurrent();
       this.hideHome();
-        this.hud.toast(`Mode ${this.selectedHomeMode === 'free' ? 'Libre' : this.selectedHomeMode === 'competition' ? 'Compétition' : 'Entraînement'} — ${this.block.name}`);
+      this.updateInputMode();
+      const label = training ? 'Entraînement' : this.block.mode === 'competition' ? 'Compétition' : 'Libre';
+      this.hud.toast(`Mode ${label} — ${this.block.name}`);
     });
 
     homeButton.addEventListener('click', () => {

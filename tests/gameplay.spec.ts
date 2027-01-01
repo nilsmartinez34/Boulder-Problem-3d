@@ -84,3 +84,15 @@ test('hides and restores the command panel in portrait mobile', async ({ page })
   await expect(panel).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 });
+
+test('training mode has no energy and one click returns to climbing', async ({ page }) => {
+  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await page.locator('[data-mode="training"]').click();
+  await page.locator('#home-start').click();
+  const canvas = page.locator('#game-canvas');
+  await expect(canvas).toHaveAttribute('data-scene-mode', 'physics');
+  await expect(page.locator('#physics-help')).toBeVisible();
+  await expect(page.locator('#hud-panel')).toHaveClass(/physics-mode/);
+  await page.locator('#physics-mode').click();
+  await expect(canvas).toHaveAttribute('data-scene-mode', 'climb');
+});
