@@ -17,8 +17,8 @@ Priorités : **P1** bloque l'expérience, **P2** est nécessaire pour la note vi
 
 ## 1. Gameplay
 
-- [ ] **P1** Mode « Entraînement » : il lance aujourd'hui le mode Libre. Implémenter un vrai mode sans énergie ni chute, ou retirer la carte.
-- [ ] **P1** Proposer Compétition, Psicobloc et Spraywall dès l'accueil (seuls les blocs `comp` y sont listés).
+- [x] **P1** Mode « Entraînement » : il lance aujourd'hui le mode Libre. Implémenter un vrai mode sans énergie ni chute, ou retirer la carte.
+- [x] **P1** Proposer Compétition, Psicobloc et Spraywall dès l'accueil (seuls les blocs `comp` y sont listés).
 - [ ] **P1** Jouer chaque niveau du départ au top et corriger les blocs infaisables ou frustrants.
 - [ ] **P2** Ajouter un tutoriel jouable : placer une main, un pied, déplacer le buste, se reposer.
 - [ ] **P2** Rendre l'effort lisible avant la chute : portée, appui instable, membre fatigué.
@@ -32,6 +32,7 @@ Priorités : **P1** bloque l'expérience, **P2** est nécessaire pour la note vi
 
 - [ ] **P1** Corriger la pose de départ du grimpeur (bras à l'horizontale, jambes écartées).
 - [ ] **P1** Remplacer le pantin actuel par un personnage articulé crédible (`character.ts`, après essai à l'écran).
+  - Essai du 1er janvier 2027 : maillage en morceaux détachés et tête en bas. Géométrie, liaison au squelette et IK à reprendre avant de le brancher.
 - [ ] **P2** Donner aux prises des formes reconnaissables par type (bac, plat, réglette, bidoigt).
 - [ ] **P2** Animer les transitions : mouvement des membres, transfert de poids, chute.
 - [ ] **P2** Habiller la salle : tapis, murs, éclairage (`environment.ts`).
@@ -64,8 +65,8 @@ Priorités : **P1** bloque l'expérience, **P2** est nécessaire pour la note vi
 
 ## 5. Documentation
 
-- [ ] **P1** Mettre à jour `README.md` : contrôles, modes et accueil actuels.
-- [ ] **P2** Mettre à jour `docs/ARCHITECTURE.md` (`GameController` orchestre, pas `main.ts`).
+- [x] **P1** Mettre à jour `README.md` : contrôles, modes et accueil actuels.
+- [x] **P2** Mettre à jour `docs/ARCHITECTURE.md` (`GameController` orchestre, pas `main.ts`).
 - [ ] **P2** Réduire `docs/REALISM_UPGRADE.md` à ce qui reste à faire et marquer ce qui n'est pas branché.
 - [ ] **P2** Fusionner `IMPLEMENTATION_PLAN.md`, `POLISH.md` et `REFACTOR_PLAN.md` dans ce fichier.
 - [ ] **P3** Ajouter captures d'écran, lien vers le jeu en ligne et guide de contribution.
