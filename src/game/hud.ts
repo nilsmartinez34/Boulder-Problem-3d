@@ -56,6 +56,7 @@ export class Hud {
   private readonly fallMessage = byId<HTMLParagraphElement>('fall-message');
   private readonly readButton = byId<HTMLButtonElement>('read-mode');
   private readonly physicsButton = byId<HTMLButtonElement>('physics-mode');
+  private readonly freeModeButton = byId<HTMLButtonElement>('free-mode');
   private readonly routeButton = byId<HTMLButtonElement>('route-setter-toggle');
   private readonly torsoButton = byId<HTMLButtonElement>('torso-select');
   private readonly physicsHelp = byId<HTMLDivElement>('physics-help');
@@ -81,6 +82,7 @@ export class Hud {
     });
     this.torsoButton.addEventListener('click', callbacks.onTorsoSelect);
     this.physicsButton.addEventListener('click', callbacks.onPhysicsMode);
+    this.freeModeButton.addEventListener('click', () => callbacks.onModeChange('free'));
     this.techniqueButtons.forEach((button) => {
       button.addEventListener('click', () => callbacks.onTechnique(button.dataset.technique as 'flag' | 'smear' | 'dropKnee' | 'hipRotation' | 'match'));
     });
@@ -108,6 +110,8 @@ export class Hud {
   syncBlock(block: BoulderDefinition): void {
     this.styleSelect.value = block.style;
     this.modeSelect.value = block.mode;
+    this.freeModeButton.classList.toggle('accent', block.mode === 'free');
+    this.freeModeButton.setAttribute('aria-pressed', String(block.mode === 'free'));
     this.blockName.textContent = block.name;
     this.readTitle.textContent = block.name;
     this.readDescription.textContent = block.style === 'spray'

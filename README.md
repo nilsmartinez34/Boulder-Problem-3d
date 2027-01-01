@@ -52,6 +52,7 @@ npm run test:browser
 - Cliquer directement sur le rig sélectionne aussi un membre.
 - **Caméra** : glissez une zone vide pour orbiter, molette pour zoomer et clic droit pour panoramique, en mode grimpe comme en mode test.
 - **Test physique** : le bouton bascule sur un bonhomme seul ; glissez un membre ou le buste pour tester les mobilités, puis **Grimpe** pour retrouver votre essai.
+- **Mode libre** : le bouton **Libre** de la barre supérieure active directement ce mode, aussi sur mobile où le sélecteur est masqué.
 - **Sélection** : cliquez sur un membre ou sur **Buste** pour le surligner dans la scène.
 - **Lecture** : orbite, zoom et panoramique via `OrbitControls`, vecteurs de traction et repères départ/top.
 - **Drapeau / Adhérence** : avec un pied actif, appliquer la technique ou la choisir avant de déposer le pied sur le mur.
