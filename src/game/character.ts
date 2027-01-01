@@ -791,7 +791,7 @@ export class RealisticCharacter {
   private readonly selectionMaterials: Map<THREE.Mesh, THREE.MeshStandardMaterial> = new Map();
 
   // Matériaux
-  private readonly skinMaterial: THREE.MeshStandardMaterial;
+    private readonly skinMaterial: THREE.MeshPhysicalMaterial;
   private readonly shirtMaterial: THREE.MeshStandardMaterial;
   private readonly pantsMaterial: THREE.MeshStandardMaterial;
 
