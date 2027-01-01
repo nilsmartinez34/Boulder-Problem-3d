@@ -773,7 +773,7 @@ class SmoothIKSolver {
 // CLASSE PRINCIPALE : RealisticCharacter
 // ============================================================================
 
-export interface CharacterSelection = BodySelection;
+export type CharacterSelection = BodySelection;
 
 export class RealisticCharacter {
   readonly group = new THREE.Group();
