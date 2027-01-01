@@ -1,11 +1,23 @@
 @echo off
 REM Build script for Block Problem 3D Launcher
 REM Compiles launch.ps1 to EXE using PS2EXE
+REM REQUIRES: .NET 6.0+ SDK (https://dotnet.microsoft.com/download)
 
 echo ============================================
 echo   BLOCK PROBLEM 3D - BUILD LAUNCHER
 echo ============================================
 echo.
+
+REM Check for .NET
+dotnet --version >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: .NET SDK non trouve.
+    echo Installez .NET 6.0+ depuis https://dotnet.microsoft.com/download
+    pause
+    exit /b 1
+)
+for /f "tokens=3" %%a in ('dotnet --version') do set DOTNET_VER=%%a
+echo .NET trouve: %DOTNET_VER%
 
 set SCRIPT_DIR=%~dp0
 set PROJECT_ROOT=%SCRIPT_DIR%..
@@ -39,7 +51,7 @@ if errorlevel 1 (
 )
 
 echo Compiling with PS2EXE...
-powershell -Command "$icon = '%PROJECT_ROOT%\public\icon.ico'; $params = @{inputFile='%SOURCE_PS1%'; outputFile='%OUTPUT_EXE%'; title='Block Problem 3D'; description='Simulateur d''escalade de bloc photoréaliste'; version='%VERSION%'; requireAdmin=$true; noConsole=$true; runtime='net6.0'}; if (Test-Path $icon) { $params.icon = $icon } else { Write-Host 'Icon not found, compiling without custom icon' -ForegroundColor Yellow }; & '%ProgramFiles%\WindowsPowerShell\Modules\ps2exe\ps2exe.ps1' @params"
+powershell -ExecutionPolicy Bypass -Command "$icon = '%PROJECT_ROOT%\public\icon.ico'; $params = @{inputFile='%SOURCE_PS1%'; outputFile='%OUTPUT_EXE%'; title='Block Problem 3D'; description='Simulateur d''escalade de bloc photoréaliste'; version='%VERSION%'; requireAdmin=$true; noConsole=$true; runtime='net6.0'}; if (Test-Path $icon) { $params.icon = $icon } else { Write-Host 'Icon not found, compiling without custom icon' -ForegroundColor Yellow }; $ps2exe = (Get-Module -ListAvailable -Name ps2exe | Select-Object -First 1).ModuleBase; & (Join-Path $ps2exe 'ps2exe.ps1') @params"
 
 if errorlevel 1 (
     echo ERROR: Compilation failed

@@ -69,6 +69,25 @@ try {
 }
 catch { }
 
+# Vérifier .NET 6.0+
+$dotnetVersion = & dotnet --version 2>$null
+if (-not $dotnetVersion) {
+    Write-Error ".NET SDK non trouvé. Installez .NET 6.0+ depuis https://dotnet.microsoft.com/download"
+    Write-Host "Le launcher nécessite .NET 6.0+ pour être compilé en EXE." -ForegroundColor Yellow
+    exit 1
+}
+Write-Host ".NET trouvé: $dotnetVersion" -ForegroundColor Green
+
+# Trouver le chemin de ps2exe.ps1
+$Ps2exeModulePath = (Get-Module -ListAvailable -Name ps2exe | Select-Object -First 1).ModuleBase
+$Ps2exeScript = Join-Path $Ps2exeModulePath "ps2exe.ps1"
+
+if (-not (Test-Path $Ps2exeScript)) {
+    Write-Error "ps2exe.ps1 introuvable dans $Ps2exeModulePath"
+    exit 1
+}
+Write-Host "PS2EXE trouvé: $Ps2exeScript" -ForegroundColor Green
+
 # Compiler
 Write-Host "Compilation en cours..." -ForegroundColor Yellow
 try {
@@ -81,7 +100,7 @@ try {
         Write-Host "Icône non trouvée ($iconPath), compilation sans icône personnalisée" -ForegroundColor Yellow
     }
     
-    & $Ps2exePath `
+    & $Ps2exeScript `
         -inputFile $SourcePs1 `
         -outputFile $OutputExe `
         -title "Block Problem 3D" `

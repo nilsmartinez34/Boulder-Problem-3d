@@ -95,8 +95,10 @@ BlockProblem3D.exe -Help
 
 - Windows 10/11
 - PowerShell 5.1+
-- PS2EXE module (`Install-Module -Name ps2exe`)
-- .NET 6.0+ runtime (pour l'exe compilé)
+- **`.NET 6.0+ SDK`** (obligatoire - https://dotnet.microsoft.com/download)
+- PS2EXE module (`Install-Module -Name ps2exe` - auto-installé par le script)
+
+> **Important** : PS2EXE compile le script PowerShell en exécutable .NET natif. Cela nécessite le **SDK .NET 6.0+** (pas seulement le runtime) pour la compilation. L'exécutable final fonctionnera sur n'importe quelle machine avec .NET 6.0+ runtime.
 - Git (optionnel, pour le commit hash)
 
 ## Prérequis pour l'exécution
