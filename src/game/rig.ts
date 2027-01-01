@@ -48,6 +48,33 @@ function placeEllipsoid(mesh: THREE.Mesh, position: Vec3, x: number, y: number, 
   mesh.scale.set(x, y, z);
 }
 
+function createLimbGeometry(hand: boolean): THREE.CapsuleGeometry {
+  if (hand) {
+    return new THREE.CapsuleGeometry(0.048, 0.92, 8, 16);
+  }
+  return new THREE.CapsuleGeometry(0.062, 0.88, 8, 16);
+}
+
+function createHandGeometry(): THREE.SphereGeometry {
+  return new THREE.SphereGeometry(1, 24, 16);
+}
+
+function createFootGeometry(): THREE.BoxGeometry {
+  const geo = new THREE.BoxGeometry(0.11, 0.07, 0.22);
+  geo.translate(0, -0.02, 0.06);
+  return geo;
+}
+
+function createTorsoGeometry(): THREE.CapsuleGeometry {
+  return new THREE.CapsuleGeometry(0.14, 0.72, 8, 24);
+}
+
+function createHeadGeometry(): THREE.SphereGeometry {
+  const geo = new THREE.SphereGeometry(0.13, 32, 24);
+  geo.scale(1, 1.1, 0.95);
+  return geo;
+}
+
 export class ClimberRig {
   readonly group = new THREE.Group();
   private readonly pickables: THREE.Mesh[] = [];
@@ -57,32 +84,45 @@ export class ClimberRig {
   private readonly chest: THREE.Mesh;
   private readonly head: THREE.Mesh;
   private readonly hair: THREE.Mesh;
+  private readonly nose: THREE.Mesh;
+  private readonly eyes: THREE.Mesh[] = [];
   private readonly pelvisPosition = vec3();
   private readonly chestPosition = vec3();
   private readonly headPosition = vec3();
   private selection: BodySelection = 'leftHand';
 
   constructor() {
-    const skin = new THREE.MeshStandardMaterial({ color: 0xd99a78, roughness: 0.68 });
-    const shirt = new THREE.MeshStandardMaterial({ color: 0xf26b4f, roughness: 0.52 });
-    const pants = new THREE.MeshStandardMaterial({ color: 0x243b53, roughness: 0.78 });
-    const shoe = new THREE.MeshStandardMaterial({ color: 0x111923, roughness: 0.62 });
-    const hairMaterial = new THREE.MeshStandardMaterial({ color: 0x302820, roughness: 0.9 });
-    const sphereGeometry = new THREE.SphereGeometry(1, 16, 12);
-    const armGeometry = new THREE.CapsuleGeometry(0.052, 0.896, 4, 12);
-    const legGeometry = new THREE.CapsuleGeometry(0.068, 0.864, 4, 12);
-    const torsoGeometry = new THREE.CapsuleGeometry(0.16, 0.68, 4, 16);
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe8b896, roughness: 0.55, metalness: 0.02 });
+    const shirt = new THREE.MeshStandardMaterial({ color: 0xf26b4f, roughness: 0.45, metalness: 0.05 });
+    const pants = new THREE.MeshStandardMaterial({ color: 0x2a4a6a, roughness: 0.7, metalness: 0.02 });
+    const shoe = new THREE.MeshStandardMaterial({ color: 0x1a2530, roughness: 0.5, metalness: 0.1 });
+    const hairMaterial = new THREE.MeshStandardMaterial({ color: 0x2a1f18, roughness: 0.85 });
+    const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.2 });
+
+    const sphereGeometry = new THREE.SphereGeometry(1, 24, 16);
+    const armGeometry = createLimbGeometry(true);
+    const legGeometry = createLimbGeometry(false);
+    const torsoGeometry = createTorsoGeometry();
+    const headGeometry = createHeadGeometry();
 
     this.torso = new THREE.Mesh(torsoGeometry, shirt);
     this.pelvis = new THREE.Mesh(sphereGeometry, pants);
     this.chest = new THREE.Mesh(sphereGeometry, shirt);
-    this.head = new THREE.Mesh(sphereGeometry, skin);
+    this.head = new THREE.Mesh(headGeometry, skin);
     this.hair = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2.2),
       hairMaterial,
     );
-    this.group.add(this.torso, this.pelvis, this.chest, this.head, this.hair);
-    for (const mesh of [this.torso, this.pelvis, this.chest, this.head, this.hair]) {
+    this.nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 8), skin);
+    this.nose.rotation.x = Math.PI / 2;
+
+    const eyeGeo = new THREE.SphereGeometry(0.018, 12, 8);
+    const leftEye = new THREE.Mesh(eyeGeo, eyeMaterial);
+    const rightEye = new THREE.Mesh(eyeGeo, eyeMaterial);
+    this.eyes.push(leftEye, rightEye);
+
+    this.group.add(this.torso, this.pelvis, this.chest, this.head, this.hair, this.nose, leftEye, rightEye);
+    for (const mesh of [this.torso, this.pelvis, this.chest, this.head, this.hair, this.nose, ...this.eyes]) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
     }
@@ -98,7 +138,9 @@ export class ClimberRig {
       const upper = new THREE.Mesh(geometry, material);
       const lower = new THREE.Mesh(geometry, material);
       const joint = new THREE.Mesh(sphereGeometry, material);
-      const end = new THREE.Mesh(sphereGeometry, hand ? skin : shoe);
+      const end = hand
+        ? new THREE.Mesh(createHandGeometry(), skin)
+        : new THREE.Mesh(createFootGeometry(), shoe);
       for (const mesh of [upper, lower, joint, end]) {
         mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
         mesh.castShadow = true;
@@ -151,12 +193,28 @@ export class ClimberRig {
     setVec3(this.chestPosition, com.x - hipShift * 0.5, com.y + 0.25, com.z + 0.04);
     setVec3(this.headPosition, com.x - hipShift * 0.7, com.y + 0.52, com.z + 0.04);
     setSegment(this.torso, this.pelvisPosition, this.chestPosition);
-    placeEllipsoid(this.pelvis, this.pelvisPosition, 0.17, 0.13, 0.14);
-    placeEllipsoid(this.chest, this.chestPosition, 0.18, 0.16, 0.14);
-    placeSphere(this.head, this.headPosition, 0.13);
-    this.hair.position.set(this.headPosition.x, this.headPosition.y + 0.075, this.headPosition.z - 0.015);
-    this.hair.scale.set(0.135, 0.09, 0.135);
+    placeEllipsoid(this.pelvis, this.pelvisPosition, 0.16, 0.12, 0.13);
+    placeEllipsoid(this.chest, this.chestPosition, 0.17, 0.15, 0.13);
+    this.head.position.set(this.headPosition.x, this.headPosition.y, this.headPosition.z);
+    this.head.scale.set(1, 1, 1);
+    this.hair.position.set(this.headPosition.x, this.headPosition.y + 0.08, this.headPosition.z - 0.02);
+    this.hair.scale.set(0.14, 0.1, 0.14);
     this.hair.rotation.z = -state.hipRotation * 0.12;
+    this.nose.position.set(this.headPosition.x, this.headPosition.y - 0.01, this.headPosition.z + 0.13);
+    this.nose.rotation.z = -state.hipRotation * 0.12;
+    const eyeOffsetX = 0.045;
+    const eyeOffsetY = 0.03;
+    const eyeOffsetZ = 0.115;
+    this.eyes[0].position.set(
+      this.headPosition.x - eyeOffsetX,
+      this.headPosition.y + eyeOffsetY,
+      this.headPosition.z + eyeOffsetZ,
+    );
+    this.eyes[1].position.set(
+      this.headPosition.x + eyeOffsetX,
+      this.headPosition.y + eyeOffsetY,
+      this.headPosition.z + eyeOffsetZ,
+    );
 
     for (const id of limbIds) {
       const visual = this.limbs[id];
@@ -176,17 +234,17 @@ export class ClimberRig {
         visual.bend,
         visual.jointPosition,
         visual.endPosition,
+        id,
       );
       setSegment(visual.upper, visual.root, visual.jointPosition);
       setSegment(visual.lower, visual.jointPosition, visual.endPosition);
-      placeSphere(visual.joint, visual.jointPosition, hand ? 0.058 : 0.075);
+      placeSphere(visual.joint, visual.jointPosition, hand ? 0.052 : 0.068);
       visual.end.position.set(visual.endPosition.x, visual.endPosition.y, visual.endPosition.z);
       if (hand) {
-        visual.end.scale.set(0.075, 0.09, 0.055);
+        visual.end.scale.set(0.07, 0.085, 0.05);
         visual.end.quaternion.setFromUnitVectors(up, segmentDirection);
       } else {
         visual.end.position.z += 0.045;
-        visual.end.scale.set(0.11, 0.065, 0.19);
         visual.end.quaternion.identity();
       }
     }

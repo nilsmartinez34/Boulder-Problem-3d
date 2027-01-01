@@ -193,6 +193,32 @@ export function placeLimb(
   };
 }
 
+export function releaseLimb(
+  state: ClimberState,
+  block: BoulderDefinition,
+  limbId: LimbId,
+): ActionResult {
+  if (state.falling) return { ok: false, message: 'Le grimpeur est en chute.' };
+  const limb = state.limbs[limbId];
+  if (!limb.holdId && !limb.flagging && !limb.smearing) {
+    return { ok: false, message: `${limbLabel[limbId]} n'est déjà sur aucun appui.` };
+  }
+  const wasOnHold = limb.holdId !== null;
+  limb.holdId = null;
+  limb.flagging = false;
+  limb.smearing = false;
+  const home = homeForLimb(limbId);
+  limb.target = vec3(home.x, home.y, 0.06);
+  state.energy = clamp(state.energy - 0.5, 0, 100);
+  state.movement = 0.3;
+  shiftCoMTowardLimbs(state);
+  rebuildSupportHull(state, block);
+  return {
+    ok: true,
+    message: wasOnHold ? `${limbLabel[limbId]} lâche son appui.` : `${limbLabel[limbId]} se détache.`,
+  };
+}
+
 export function moveLimbToPoint(
   state: ClimberState,
   block: BoulderDefinition,

@@ -109,6 +109,25 @@ select:focus, input:focus { border-color: var(--mint); box-shadow: 0 0 0 2px rgb
 .help-bar { position: absolute; z-index: 3; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; gap: 12px; padding: 13px 22px; color: rgba(201, 219, 230, 0.65); background: linear-gradient(transparent, rgba(8, 14, 21, 0.72)); font-size: 11px; pointer-events: none; }
 #drag-state { color: var(--mint); font-variant-numeric: tabular-nums; }
 
+.home-screen { position: absolute; z-index: 20; inset: 0; display: grid; place-items: center; background: rgba(8, 14, 21, 0.92); backdrop-filter: blur(8px); }
+.home-screen.hidden { display: none; }
+.home-card { width: min(520px, calc(100vw - 40px)); padding: 32px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5); text-align: center; }
+.home-brand { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 850; letter-spacing: 0.12em; font-size: 18px; margin-bottom: 24px; }
+.home-brand > div > span { display: block; color: var(--mint); font-size: 10px; letter-spacing: 0.28em; margin-top: 3px; }
+.home-card h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.02em; }
+.home-subtitle { margin: 0 0 28px; color: var(--muted); font-size: 14px; }
+.home-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+.home-mode-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 16px; border: 2px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.03); color: #e9f1f7; transition: border-color 150ms, background 150ms, transform 150ms; }
+.home-mode-card:hover { border-color: rgba(113, 230, 193, 0.5); background: rgba(113, 230, 193, 0.06); transform: translateY(-2px); }
+.home-mode-card.selected { border-color: var(--mint); background: rgba(113, 230, 193, 0.12); }
+.mode-icon { font-size: 32px; }
+.mode-name { font-size: 16px; font-weight: 750; }
+.mode-desc { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.home-blocks { margin-bottom: 24px; }
+.home-block-label { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+.home-block-label select { width: 100%; }
+.home-start-btn { width: 100%; padding: 14px; font-size: 16px; }
+
 @media (max-width: 900px) {
   .read-panel { display: none; }
   .hud-dock { width: 210px; left: 12px; top: 82px; }
@@ -150,4 +169,13 @@ select:focus, input:focus { border-color: var(--mint); box-shadow: 0 0 0 2px rgb
   .help-bar span:first-child { display: none; }
   #drag-state { text-align: center; }
   .route-panel { left: 8px; right: 8px; width: auto; top: 64px; bottom: 38px; }
+  .home-card { padding: 24px 20px; }
+  .home-card h1 { font-size: 22px; }
+  .home-subtitle { font-size: 12px; margin-bottom: 20px; }
+  .home-modes { grid-template-columns: 1fr; gap: 10px; }
+  .home-mode-card { padding: 16px 12px; }
+  .mode-icon { font-size: 26px; }
+  .mode-name { font-size: 14px; }
+  .mode-desc { font-size: 10px; }
+  .home-start-btn { padding: 12px; font-size: 14px; }
 }
