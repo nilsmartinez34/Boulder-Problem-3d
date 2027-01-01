@@ -1,4 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function startGame(page: Page): Promise<void> {
+  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await page.locator('#home-start').click();
+  await expect(page.locator('#home-screen')).toBeHidden();
+}
 
 test('renders the spraywall with a live Three.js canvas', async ({ page }) => {
   const errors: string[] = [];
@@ -8,6 +14,10 @@ test('renders the spraywall with a live Three.js canvas', async ({ page }) => {
   });
 
   await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await page.locator('#home-block-select').selectOption('spray');
+  await page.locator('#home-start').click();
+  await expect(page.locator('#home-screen')).toBeHidden();
+
   const canvas = page.locator('#game-canvas');
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute('data-engine', 'three.js');
@@ -25,7 +35,7 @@ test('renders the spraywall with a live Three.js canvas', async ({ page }) => {
 });
 
 test('applies a push with the selected foot', async ({ page }) => {
-  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await startGame(page);
   await page.locator('[data-limb="leftFoot"]').click();
   await page.locator('[data-force="push"]').click();
   await expect(page.locator('#toast')).toHaveClass(/visible/);
@@ -33,7 +43,7 @@ test('applies a push with the selected foot', async ({ page }) => {
 });
 
 test('switches to an isolated free-pose mode and highlights the torso', async ({ page }) => {
-  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await startGame(page);
   const canvas = page.locator('#game-canvas');
   await page.locator('#physics-mode').click();
   await expect(canvas).toHaveAttribute('data-scene-mode', 'physics');
@@ -47,7 +57,7 @@ test('switches to an isolated free-pose mode and highlights the torso', async ({
 });
 
 test('activates free mode from the top bar', async ({ page }) => {
-  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await startGame(page);
   await page.locator('#game-mode').selectOption('competition');
   await expect(page.locator('#game-mode')).toHaveValue('competition');
   await page.locator('#free-mode').click();
@@ -58,7 +68,7 @@ test('activates free mode from the top bar', async ({ page }) => {
 
 test('hides and restores the command panel in portrait mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await startGame(page);
   await expect(page.locator('#free-mode')).toBeVisible();
 
   const panel = page.locator('#hud-panel');
