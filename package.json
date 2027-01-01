@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:physics": "vitest run src/test/core.test.ts src/test/gameplay-physics.test.ts",
+    "test:physics": "vitest run src/test/core.test.ts src/test/climber.test.ts src/test/gameplay-physics.test.ts",
     "test:graphics": "vitest run src/test/graphics.test.ts",
     "test:browser": "playwright test",
     "typecheck": "tsc --noEmit"

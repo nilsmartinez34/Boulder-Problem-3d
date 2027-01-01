@@ -98,10 +98,10 @@ Les clés de persistance locales sont `boulder-problem:block`, `boulder-problem:
 
 ## Vérifications
 
-Les tests Vitest couvrent les matrices, les distances signées aux appuis, l’IK deux os, l’énergie, le placement, la fenêtre zip/chute, le rig 3D, la palette et l’instancing des prises.
+Les tests Vitest couvrent les matrices, les distances signées aux appuis, l’IK deux os, les quatre membres et le buste, les mobilités libres avec portée anatomique, l’énergie, les placements, les techniques, la fenêtre zip/chute, le rig 3D, les sélections visuelles, la palette et l’instancing des prises.
 
-- `npm run test:physics` : tests du moteur gameplay et de la physique.
-- `npm run test:graphics` : palette, instancing des prises et rig Three.js.
+- `npm run test:physics` : bonhomme, mobilités, moteur gameplay et physique de grimpe.
+- `npm run test:graphics` : palette, instancing des prises, transformations et surlignage du rig Three.js.
 - `npm run test:browser` : smoke test Playwright du canvas WebGL et du spraywall.
 
 Le build de production compile aussi le worker de validation. La CI exécute le typecheck, les tests Vitest, le build et le test navigateur. Le workflow Pages déploie le site sur GitHub Pages à chaque push sur `main`.

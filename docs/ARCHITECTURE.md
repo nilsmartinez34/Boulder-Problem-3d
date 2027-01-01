@@ -81,7 +81,7 @@ L’import JSON est validé structurellement avant remplacement du bloc courant.
 
 ## Vérifications
 
-- Vitest couvre le domaine, la physique, l’IK, le validateur, la palette et le rig Three.js.
+- Vitest couvre le domaine, les quatre membres et le buste, les mobilités libres, l’IK, les techniques, la physique de grimpe, le validateur, la palette et le rig Three.js (transformations et sélections visuelles).
 - Playwright vérifie que le canvas Three.js du spraywall est visible, initialisé et sans erreur console.
 - La CI exécute typecheck, tests, build et test navigateur ; Pages déploie le build de production.
 
