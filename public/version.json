@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "buildDate": "2025-01-15",
+  "gitCommit": "dev",
+  "gitBranch": "main",
+  "threeVersion": "0.179.1",
+  "typescriptVersion": "5.8.3",
+  "viteVersion": "7.0.0",
+  "vitestVersion": "3.2.0"
+}

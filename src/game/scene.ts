@@ -12,12 +12,23 @@ import { ClimberRig } from './rig';
 import { holdColorHex } from './palette';
 import { createWallTextureSet, createHoldTextureSet, type ProceduralTextureSet } from './proceduralTextures';
 
+/**
+ * Résultat de raycast/picking dans la scène.
+ * - 'hold' : clic sur une prise (retourne holdId)
+ * - 'limb' : clic sur un membre du rig (retourne limbId)
+ * - 'torso' : clic sur le buste
+ * - null : rien de sélectionné (zone vide)
+ */
 export type PickResult =
   | { kind: 'hold'; holdId: string }
   | { kind: 'limb'; limbId: LimbId }
   | { kind: 'torso' }
   | null;
 
+/**
+ * Facteurs d'échelle de forme par type de prise (appliqués sur la scale TRS de la prise).
+ * La géométrie de base est un dodécaèdre ; ces facteurs transforment en formes caractéristiques.
+ */
 const holdShapeScale: Record<HoldDefinition['type'], Vec3> = {
   bac: { x: 1.15, y: 0.78, z: 0.9 },
   reglette: { x: 1.08, y: 0.46, z: 0.68 },
@@ -29,6 +40,10 @@ const holdShapeScale: Record<HoldDefinition['type'], Vec3> = {
   compression: { x: 0.9, y: 1.18, z: 0.78 },
 };
 
+/**
+ * Nettoie récursivement un Group Three.js : dispose géométries et matériaux.
+ * @param group Group à vider
+ */
 function clearGroup(group: THREE.Group): void {
   for (const child of [...group.children]) {
     group.remove(child);
@@ -43,11 +58,39 @@ function clearGroup(group: THREE.Group): void {
   }
 }
 
+/**
+ * Scène principale du jeu : renderer Three.js, post-processing SSAO, mur, prises, volumes,
+ * grimpeur (rig), marqueurs, flèches de direction, particules splash.
+ * Gère les modes : Grimpe (physique complète), Test Physique (flottant), Lecture, Route Setter.
+ * Fournit API de picking (raycast), projection pointeur→mur/plan corps, mise à jour frame.
+ *
+ * Architecture :
+ * - `wallGroup` : mur, trous, rails, sol, joints de panneaux
+ * - `holdsGroup` : InstancedMesh prises + bases
+ * - `volumesGroup` : volumes/macros semi-transparents
+ * - `markersGroup` : anneaux départ (vert), pieds (bleu), top (rouge)
+ * - `directionsGroup` : ArrowHelper vecteurs de traction optimaux
+ * - `rig.group` : ClimberRig (capsules, sphères, IK visuel)
+ * - `dragMarker` / `comMarker` : feedback visuel drag et CoM
+ * - `splash` : Points particules pour psicobloc
+ *
+ * Post-processing : EffectComposer → RenderPass → SSAOPass (512², kernel 8) → OutputPass
+ * Renderer : WebGL2, AA, PCFSoftShadowMap, ACESFilmicToneMapping, sRGB, DPR ≤ 2
+ * Environnement : RoomEnvironment + PMREMGenerator (pas de HDRI externe)
+ *
+ * @module game/scene
+ */
 export class BoulderScene {
+  /** Renderer Three.js configuré (WebGL2, AA, shadows, tonemapping, sRGB, DPR≤2) */
   readonly renderer: THREE.WebGLRenderer;
+  /** Scène Three.js racine */
   readonly scene = new THREE.Scene();
+  /** Caméra perspective (FOV 45°, near 0.05, far 100) */
   readonly camera: THREE.PerspectiveCamera;
+  /** Contrôles orbitaux (damping, min/max distance, max polar angle) */
   readonly controls: OrbitControls;
+  /** Rig du grimpeur (IK visuel, parties pickables) */
+  readonly rig = new ClimberRig();
   readonly rig = new ClimberRig();
   private readonly container: HTMLElement;
   private block: BoulderDefinition;
@@ -57,37 +100,55 @@ export class BoulderScene {
   private readonly markersGroup = new THREE.Group();
   private readonly directionsGroup = new THREE.Group();
   private holdMesh: THREE.InstancedMesh | null = null;
-  private holdIds: string[] = [];
+    private holdIds: string[] = [];  // Mapping instanceId → holdId
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
-  private readonly wallPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-  private readonly bodyPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.48);
-  private readonly dragPlane = new THREE.Plane();
+    private readonly wallPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);      // Plan du mur (Z=0)
+    private readonly bodyPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.48);  // Plan du CoM (Z=-0.48)
+    private readonly dragPlane = new THREE.Plane();        // Plan orienté caméra pour mode libre
   private readonly dragPlaneNormal = new THREE.Vector3();
   private readonly dragPlaneOrigin = new THREE.Vector3();
   private readonly intersection = new THREE.Vector3();
   private comZ = 0.48;
   private readonly matrix = new THREE.Matrix4();
   private readonly dummy = new THREE.Object3D();
-  private readonly dragMarker: THREE.Mesh;
-  private readonly comMarker: THREE.Mesh;
+
+    // Marqueurs visuels
+    private readonly dragMarker: THREE.Mesh;   // Sphère verte/rouge/bleue pour drag
+    private readonly comMarker: THREE.Mesh;    // Tore pour CoM (couleur = slipRisk/resting)
+
+    // Splash psicobloc
   private splash: THREE.Points | null = null;
   private splashVelocities = new Float32Array(0);
   private splashLife = 0;
+
+    // Textures procédurales
   private wallTextures: ProceduralTextureSet | null = null;
   private holdTextures: ProceduralTextureSet | null = null;
+
+    // Post-processing
   private composer: EffectComposer;
   private ssaoPass: SSAOPass;
   private environmentTarget: THREE.WebGLRenderTarget | null = null;
+
+    // Références d'état courant
   private currentState: ClimberState | null = null;
   private physicsMode = false;
   private routeEnabled = false;
   private readEnabled = false;
   private manipulationActive = false;
 
+    /**
+     * Crée la scène, configure renderer, caméra, contrôles, lumières, composer SSAO,
+     * construit le bloc initial, et attache le canvas au container.
+     * @param container Élément DOM parent (recevra le canvas)
+     * @param block Définition du bloc initial
+     */
   constructor(container: HTMLElement, block: BoulderDefinition) {
     this.container = container;
     this.block = block;
+
+      // Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -101,6 +162,7 @@ export class BoulderScene {
     this.renderer.domElement.dataset.sceneMode = 'climb';
     container.appendChild(this.renderer.domElement);
 
+      // Caméra + contrôles
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -109,6 +171,7 @@ export class BoulderScene {
     this.controls.maxDistance = 20;
     this.controls.maxPolarAngle = Math.PI * 0.82;
 
+      // Environnement PBR sans HDRI externe
     this.scene.background = new THREE.Color(0x101923);
     this.scene.fog = new THREE.FogExp2(0x101923, 0.035);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -118,9 +181,12 @@ export class BoulderScene {
     this.scene.environmentIntensity = 0.35;
     room.dispose();
     pmrem.dispose();
+
+      // Groupes de scène
     this.scene.add(this.wallGroup, this.holdsGroup, this.volumesGroup, this.markersGroup, this.directionsGroup, this.rig.group);
     this.addLights();
 
+      // Post-processing SSAO
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.ssaoPass = new SSAOPass(this.scene, this.camera, 512, 512);
@@ -130,6 +196,7 @@ export class BoulderScene {
     this.composer.addPass(this.ssaoPass);
     this.composer.addPass(new OutputPass());
 
+      // Marqueurs visuels
     this.dragMarker = new THREE.Mesh(
       new THREE.SphereGeometry(0.09, 12, 8),
       new THREE.MeshBasicMaterial({ color: 0x7df9c4, transparent: true, opacity: 0.85 }),
@@ -146,6 +213,13 @@ export class BoulderScene {
     this.resize();
   }
 
+    /**
+     * Configure l'éclairage de la scène :
+     * - HemisphereLight (ciel/sol) 1.15
+     * - DirectionalLight key (3.4) avec ombre PCF 2048², frustum serré
+     * - DirectionalLight rim (1.35) pour contour
+     * - DirectionalLight fill (0.65) pour adoucir
+     */
   private addLights(): void {
     const hemisphere = new THREE.HemisphereLight(0xc9e6ff, 0x26303b, 1.15);
     this.scene.add(hemisphere);
@@ -170,18 +244,30 @@ export class BoulderScene {
     this.scene.add(fill);
   }
 
+      /**
+       * Change le bloc affiché : régénère textures, reconstruit mur/prises/volumes/marqueurs/directions.
+       * Libère les anciennes textures (dispose). Met à jour data-attributes du canvas.
+       * @param block Nouveau bloc
+       * @param resetCamera Si true, réinitialise la caméra (défaut false)
+       */
   setBlock(block: BoulderDefinition, resetCamera = false): void {
     this.block = block;
     this.renderer.domElement.dataset.holdCount = String(block.holds.length);
     this.renderer.domElement.dataset.blockStyle = block.style;
+
+        // Libère anciennes textures
     this.wallTextures?.map.dispose();
     this.wallTextures?.normalMap.dispose();
     this.wallTextures?.roughnessMap.dispose();
     this.holdTextures?.map.dispose();
     this.holdTextures?.normalMap.dispose();
     this.holdTextures?.roughnessMap.dispose();
+
+        // Nouvelles textures (graine selon style)
     this.wallTextures = createWallTextureSet(block.style);
     this.holdTextures = createHoldTextureSet(block.style === 'spray' ? 123 : block.style === 'psycho' ? 456 : 789);
+
+        // Reconstruit tout
     clearGroup(this.wallGroup);
     clearGroup(this.holdsGroup);
     clearGroup(this.volumesGroup);
@@ -197,6 +283,11 @@ export class BoulderScene {
     if (resetCamera) this.resetCamera();
   }
 
+      /**
+       * Réinitialise la caméra selon le mode :
+       * - Mode physique : centre sur le grimpeur, distance fixe
+       * - Mode grimpe/lecture : vue d'ensemble du mur (hauteur * 1.18 distance)
+       */
   resetCamera(): void {
     if (this.physicsMode) {
       const com = this.currentState?.com ?? vec3(0, 1.6, 0.6);
@@ -211,6 +302,7 @@ export class BoulderScene {
     this.controls.update();
   }
 
+      /** Construit le mur : boîte texturée, arêtes, joints de panneaux, rails latéraux, sol. */
   private buildWall(): void {
     const { width, height } = this.block.wall;
     const wallMaterial = new THREE.MeshStandardMaterial({
@@ -413,7 +505,8 @@ export class BoulderScene {
     this.block.top.hands.forEach((id) => addMarker(id, 0xf27b7b));
   }
 
-  private buildDirections(): void {
+  /** Construit les flèches de direction de traction optimale (ArrowHelper par prise). */
+    private buildDirections(): void {
     for (const [index, hold] of this.block.holds.entries()) {
       const direction = new THREE.Vector3(hold.directionVector.x, hold.directionVector.y, hold.directionVector.z);
       if (direction.lengthSq() < 1e-6) direction.set(0, -1, 0);
@@ -431,16 +524,24 @@ export class BoulderScene {
     this.directionsGroup.visible = false;
   }
 
+    /** Active/désactive le mode Lecture (affiche directions, désactive drag membres). */
   setReadMode(enabled: boolean): void {
     this.readEnabled = enabled;
     this.applyVisibility();
   }
 
+    /** Active/désactive le Route Setter (masque environnement, affiche rig). */
   setRouteSetter(enabled: boolean): void {
     this.routeEnabled = enabled;
     this.applyVisibility();
   }
 
+    /**
+     * Active/désactive le mode Test Physique.
+     * Masque mur/prises/marqueurs, centre caméra sur le grimpeur, fige l'environnement.
+     * @param enabled true = mode test, false = mode grimpe
+     * @param state État du grimpeur pour centrer la caméra
+     */
   setPhysicsMode(enabled: boolean, state: ClimberState): void {
     this.physicsMode = enabled;
     this.renderer.domElement.dataset.sceneMode = enabled ? 'physics' : 'climb';
@@ -449,24 +550,29 @@ export class BoulderScene {
     this.resetCamera();
   }
 
+    /** Définit le membre/buste sélectionné (surlignage emissif via rig). */
   setSelectedPart(selection: BodySelection): void {
     this.renderer.domElement.dataset.selectedPart = selection;
     this.rig.setSelection(selection);
   }
 
+    /** Active/désactive la manipulation (drag) : désactive OrbitControls pendant le drag. */
   setManipulationActive(active: boolean): void {
     this.manipulationActive = active;
     this.controls.enabled = !active;
   }
 
+    /** Retourne la position courante du CoM (ou position par défaut mode libre). */
   getBodyPosition(): Vec3 {
     return this.currentState ? copyVec3(this.currentState.com) : vec3(0, 1.6, 0.6);
   }
 
+    /** Retourne la cible courante d'un membre (ou origine). */
   getLimbTarget(limbId: LimbId): Vec3 {
     return this.currentState ? copyVec3(this.currentState.limbs[limbId].target) : vec3();
   }
 
+    /** Configure les modes d'entrée (play/read/route) et met à jour la visibilité. */
   setInputMode(playEnabled: boolean, readEnabled: boolean, routeEnabled: boolean): void {
     this.readEnabled = readEnabled;
     this.routeEnabled = routeEnabled;
@@ -475,6 +581,7 @@ export class BoulderScene {
     this.dragMarker.visible = this.dragMarker.visible && playEnabled && !routeEnabled;
   }
 
+    /** Applique la visibilité des groupes selon les modes (physique, lecture, route setter). */
   private applyVisibility(): void {
     const environmentVisible = this.routeEnabled || !this.physicsMode;
     this.wallGroup.visible = environmentVisible;
@@ -487,10 +594,12 @@ export class BoulderScene {
     if (this.routeEnabled) this.dragMarker.visible = false;
   }
 
+    /** Récupère la définition d'une prise par son ID. */
   getHold(holdId: string): HoldDefinition | undefined {
     return this.block.holds.find((hold) => hold.id === holdId);
   }
 
+    /** Configure le raycaster pour des coordonnées écran (clientX, clientY). */
   private setRay(clientX: number, clientY: number): void {
     const bounds = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(
@@ -500,6 +609,11 @@ export class BoulderScene {
     this.raycaster.setFromCamera(this.pointer, this.camera);
   }
 
+    /**
+     * Picking principal : teste raycast sur prises (InstancedMesh) et rig (pickables).
+     * Retourne le plus proche : prise > membre > torse > null.
+     * @returns PickResult ou null
+     */
   pick(clientX: number, clientY: number): PickResult {
     this.setRay(clientX, clientY);
     const holdHits = this.holdMesh && this.holdsGroup.visible ? this.raycaster.intersectObject(this.holdMesh, false) : [];
@@ -518,6 +632,10 @@ export class BoulderScene {
     return null;
   }
 
+    /**
+     * Picking uniquement sur les prises (pour route setter).
+     * @returns holdId ou null
+     */
   pickHold(clientX: number, clientY: number): string | null {
     this.setRay(clientX, clientY);
     if (!this.holdMesh || !this.holdsGroup.visible) return null;
@@ -526,6 +644,11 @@ export class BoulderScene {
     return this.holdIds[hit.instanceId] ?? null;
   }
 
+    /**
+     * Projette le pointeur sur le plan du mur (Z=0), clampé aux bornes du mur.
+     * @param out Vec3 de sortie (muté)
+     * @returns true si intersection trouvée
+     */
   wallPoint(clientX: number, clientY: number, out: Vec3): boolean {
     this.setRay(clientX, clientY);
     const point = this.raycaster.ray.intersectPlane(this.wallPlane, this.intersection);
@@ -536,6 +659,12 @@ export class BoulderScene {
     return true;
   }
 
+    /**
+     * Projette le pointeur sur le plan du CoM (Z = -comZ), clampé aux bornes du mur.
+     * Utilisé pour drag du buste.
+     * @param out Vec3 de sortie (muté)
+     * @returns true si intersection trouvée
+     */
   bodyPoint(clientX: number, clientY: number, out: Vec3): boolean {
     this.setRay(clientX, clientY);
     this.bodyPlane.constant = -this.comZ;
@@ -547,6 +676,13 @@ export class BoulderScene {
     return true;
   }
 
+    /**
+     * Projette le pointeur sur un plan orienté face caméra passant par `origin`.
+     * Utilisé en mode Test Physique pour drag membres/buste sans saut de posture.
+     * @param origin Origine du plan (position actuelle du membre/CoM)
+     * @param out Vec3 de sortie (muté)
+     * @returns true si intersection trouvée
+     */
   freePoint(clientX: number, clientY: number, origin: Vec3, out: Vec3): boolean {
     this.setRay(clientX, clientY);
     this.camera.getWorldDirection(this.dragPlaneNormal);
@@ -560,6 +696,13 @@ export class BoulderScene {
     return true;
   }
 
+    /**
+     * Affiche/masque le marqueur de drag (sphère) à une position.
+     * Couleur : vert (valide), rouge (invalide), bleu (buste).
+     * @param position Position du marqueur (null pour masquer)
+     * @param valid true = vert, false = rouge
+     * @param body true = bleu (buste), ignore `valid`
+     */
   showDragMarker(position: Vec3 | null, valid = true, body = false): void {
     this.dragMarker.visible = position !== null;
     this.dragMarker.scale.setScalar(body ? 1.45 : 1);
@@ -571,9 +714,18 @@ export class BoulderScene {
     }
   }
 
+    /**
+     * Met à jour la scène pour un frame : rig (IK visuel), marqueur CoM (couleur/taille selon slipRisk/resting),
+     * caméra auto-suivi en mode physique, particules splash.
+     * @param state État du grimpeur
+     * @param frame PhysicsFrame (sortie stepPhysics)
+     * @param deltaSeconds Temps écoulé (pour splash)
+     */
   update(state: ClimberState, frame: PhysicsFrame, deltaSeconds = 1 / 60): void {
     this.currentState = state;
     this.comZ = state.com.z;
+
+      // Caméra suit le grimpeur en mode physique
     if (this.physicsMode && !this.routeEnabled && !this.manipulationActive) {
       const dx = state.com.x - this.controls.target.x;
       const dy = state.com.y - this.controls.target.y;
@@ -583,17 +735,23 @@ export class BoulderScene {
       this.camera.position.y += dy;
       this.camera.position.z += dz;
     }
+
     this.rig.update(state);
+
+      // Marqueur CoM : couleur = rouge (slipRisk>0.5), vert (resting), bleu (normal)
+      // Taille = 1 + slipRisk * 0.45
     this.comMarker.position.set(state.com.x, state.com.y, 0.035);
     const material = this.comMarker.material as THREE.MeshBasicMaterial;
     material.color.set(frame.slipRisk > 0.5 ? 0xf27b7b : frame.resting ? 0x71e6a4 : 0x71e6c1);
     this.comMarker.scale.setScalar(1 + frame.slipRisk * 0.45);
+
+      // Particules splash psicobloc
     if (this.splash) {
       const dt = clamp(deltaSeconds, 0, 0.05);
       this.splashLife -= dt;
       const positions = this.splash.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < positions.count; i += 1) {
-        this.splashVelocities[i * 3 + 1] -= 9.81 * dt;
+          this.splashVelocities[i * 3 + 1] -= 9.81 * dt;  // gravité
         positions.setXYZ(
           i,
           positions.getX(i) + this.splashVelocities[i * 3] * dt,
@@ -611,7 +769,8 @@ export class BoulderScene {
     }
   }
 
-  spawnSplash(position: Vec3): void {
+  /** Déclenche l'animation de splash (particules) à une position. Style psycho uniquement. */
+    spawnSplash(position: Vec3): void {
     if (this.block.style !== 'psycho' || this.splash) return;
     const count = 48;
     const positions = new Float32Array(count * 3);
@@ -634,11 +793,13 @@ export class BoulderScene {
     this.scene.add(this.splash);
   }
 
+    /** Rend un frame : met à jour contrôles + composer (RenderPass + SSAO + OutputPass). */
   render(): void {
     this.controls.update();
     this.composer.render();
   }
 
+    /** Redimensionne renderer, composer, caméra selon la taille du container. */
   resize(): void {
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
@@ -649,7 +810,8 @@ export class BoulderScene {
     this.camera.updateProjectionMatrix();
   }
 
-  dispose(): void {
+  /** Nettoie toutes les ressources Three.js (textures, geometries, materials, controls, renderer). */
+    dispose(): void {
     this.environmentTarget?.dispose();
     this.scene.environment = null;
     this.wallTextures?.map.dispose();

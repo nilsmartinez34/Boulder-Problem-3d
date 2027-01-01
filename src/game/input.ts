@@ -2,22 +2,53 @@ import type { BodySelection, LimbId, Vec3 } from '../domain/types';
 import { addVec3, copyVec3, subVec3, vec3 } from '../core/math';
 import type { BoulderScene } from './scene';
 
+/**
+ * Callbacks appelés par ClimbingInput pour notifier les actions utilisateur.
+ * Implémentés par GameController pour connecter l'input à la physique/état.
+ */
 export interface InputCallbacks {
+  /** Membre ou torse sélectionné (pour surlignage rig) */
   onSelect: (selection: BodySelection) => void;
+  /** Placement d'un membre sur une prise */
   onPlace: (limbId: LimbId, holdId: string) => void;
+  /** Relâchement d'un membre (retour à home) */
   onRelease: (limbId: LimbId) => void;
+  /** Drag pied sur le mur (flag/smear) sans prise */
   onWallDrop: (limbId: LimbId, point: Vec3, technique: 'flag' | 'smear') => void;
+  /** Drag du buste (CoM) */
   onBodyDrop: (point: Vec3) => void;
+  /** Drag membre en mode libre (test physique) - retourne position clampée */
   onFreeLimbMove: (limbId: LimbId, point: Vec3) => Vec3;
-  onFreeBodyMove: (point: Vec3) => Vec3;
+  /** Drag buste en mode libre - retourne position clampée */
+  onFreeBodyMove: (point: Vec3) => void;
+  /** Toute interaction pointeur (pour reset timers, etc.) */
   onInteraction: () => void;
+  /** Début/fin de drag (pour UI, désactivation OrbitControls) */
   onDragState: (active: boolean, body?: boolean) => void;
 }
 
+/**
+ * Gestionnaire d'entrée unifié (souris + tactile + stylet) via Pointer Events.
+ * Gère : sélection (clic), drag (glisser-déposer), double-clic relâchement,
+ * modes : Grimpe (physique), Test Physique (libre), Lecture, Route Setter.
+ * Utilise BoulderScene pour raycast (pick, wallPoint, bodyPoint, freePoint)
+ * et affichage marqueurs de drag.
+ *
+ * États de drag :
+ * - dragBody=true : déplacement du CoM (plan bodyPlane Z=-comZ)
+ * - dragBody=false + dragLimb : déplacement membre vers prise ou point mur
+ * - physicsMode=true : drag sur plan orienté caméra (freePoint), delta appliqué
+ *
+ * @module game/input
+ */
 export class ClimbingInput {
+  /** Membre actuellement sélectionné par défaut (pour boutons HUD) */
   selectedLimb: LimbId = 'leftHand';
+  /** Partie sélectionnée (membre ou torse) */
   selectedPart: BodySelection = 'leftHand';
+  /** Technique active pour les pieds (flag/smear) */
   technique: 'flag' | 'smear' = 'flag';
+
   private enabled = true;
   private physicsMode = false;
   private dragging = false;
@@ -35,6 +66,11 @@ export class ClimbingInput {
   private lastClickTime = 0;
   private lastClickedLimb: LimbId | null = null;
 
+  /**
+   * @param canvas Canvas Three.js (renderer.domElement)
+   * @param scene Instance BoulderScene pour raycast et marqueurs
+   * @param callbacks Callbacks vers GameController
+   */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly scene: BoulderScene,
@@ -47,17 +83,20 @@ export class ClimbingInput {
     canvas.addEventListener('contextmenu', this.onContextMenu);
   }
 
+  /** Active/désactive l'écoute des événements. Annule tout drag en cours si désactivé. */
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
     if (!enabled) this.cancelDrag();
   }
 
+  /** Définit le membre sélectionné via bouton HUD (marque comme explicite). */
   setSelectedLimb(limbId: LimbId): void {
     this.selectedLimb = limbId;
     this.selectedPart = limbId;
     this.limbExplicitlySelected = true;
   }
 
+  /** Définit la partie sélectionnée (membre ou torse). Si membre, marque comme explicite. */
   setSelectedPart(selection: BodySelection): void {
     this.selectedPart = selection;
     if (selection !== 'torso') {
@@ -66,18 +105,28 @@ export class ClimbingInput {
     }
   }
 
+  /** Active/désactive le mode Test Physique. Annule tout drag. */
   setPhysicsMode(enabled: boolean): void {
     if (this.physicsMode === enabled) return;
     this.cancelDrag();
     this.physicsMode = enabled;
   }
 
+  /** Définit la technique pied active (flag/smear). */
   setTechnique(technique: 'flag' | 'smear'): void {
     this.technique = technique;
   }
 
+  /** Empêche le menu contextuel (clic droit) sur le canvas. */
   private readonly onContextMenu = (event: Event): void => event.preventDefault();
 
+  /**
+   * Pointer down : détermine la cible (torso, limb, hold, rien) et initie le drag.
+   * - Torso : sélectionne torso, dragBody=true
+   * - Limb : sélectionne limb, double-clic = relâchement, dragLimb=limb
+   * - Hold (mode grimpe) : choisit limb approprié (chooseLimb), drag vers hold
+   * Capture le pointeur, active manipulation (désactive OrbitControls).
+   */
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (!this.enabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
     this.callbacks.onInteraction();
@@ -90,7 +139,7 @@ export class ClimbingInput {
       return;
     }
     if (picked?.kind === 'limb') {
-      // Détecter le double-clic sur un membre
+      // Double-clic sur un membre = relâchement
       if (this.lastClickedLimb === picked.limbId && now - this.lastClickTime < 300) {
         this.callbacks.onRelease(picked.limbId);
         this.lastClickTime = 0;
@@ -116,6 +165,11 @@ export class ClimbingInput {
     }
   };
 
+  /**
+   * Choisit le membre approprié pour une prise si non sélectionné explicitement.
+   * Logique : côté (x<0 = gauche), tags foot/hand, hauteur (y<0.8 = pied).
+   * @returns LimbId choisi
+   */
   private chooseLimb(holdId: string): LimbId {
     if (this.limbExplicitlySelected) return this.selectedLimb;
     const hold = this.scene.getHold(holdId);
@@ -129,6 +183,12 @@ export class ClimbingInput {
     return this.selectedLimb;
   }
 
+  /**
+   * Initialise un drag (membre, buste, ou vers prise).
+   * Mode physique : plan orienté caméra (freePoint), origine = position actuelle.
+   * Mode grimpe : wallPoint/bodyPoint ou position de la prise.
+   * Affiche dragMarker, capture pointeur, notifie onDragState.
+   */
   private beginDrag(limbId: LimbId | null, hold: { id: string; position: Vec3 } | null, event: PointerEvent): void {
     this.dragging = true;
     this.dragBody = limbId === null;
@@ -159,6 +219,11 @@ export class ClimbingInput {
     event.preventDefault();
   }
 
+  /**
+   * Met à jour le drag en mode libre (physicsMode).
+   * Calcule delta depuis dragStartPoint sur le plan caméra, appelle callback
+   * (onFreeBodyMove/onFreeLimbMove) qui clamp à la portée, met à jour dragMarker.
+   */
   private updateFreeDrag(event: PointerEvent): void {
     if (this.dragBody) {
       if (this.scene.freePoint(event.clientX, event.clientY, this.dragPlaneOrigin, this.dragPoint)) {
@@ -178,6 +243,13 @@ export class ClimbingInput {
     }
   }
 
+  /**
+   * Pointer move : met à jour dragMarker selon mode.
+   * - Physique : updateFreeDrag (delta sur plan caméra)
+   * - Grimpe + body : bodyPoint (plan CoM)
+   * - Grimpe + limb : pickHold (prise) ou wallPoint (mur), valide = pied sur mur
+   * Seuil moved > 4px pour éviter clics accidentels.
+   */
   private readonly onPointerMove = (event: PointerEvent): void => {
     if (!this.dragging || event.pointerId !== this.activePointer) return;
     if (Math.hypot(event.clientX - this.startX, event.clientY - this.startY) > 4) this.moved = true;
@@ -209,6 +281,13 @@ export class ClimbingInput {
     event.preventDefault();
   };
 
+  /**
+   * Pointer up : finalise l'action selon ce qui a été dragué.
+   * - Physique : si moved, updateFreeDrag final, puis finishDrag
+   * - Grimpe + body : si moved, onBodyDrop(position), finishDrag
+   * - Grimpe + limb : si sur prise -> onPlace, sinon si moved + pied -> onWallDrop(flag/smear), finishDrag
+   * Libère capture pointeur, masque dragMarker, réactive OrbitControls.
+   */
   private readonly onPointerUp = (event: PointerEvent): void => {
     if (!this.dragging || event.pointerId !== this.activePointer) return;
     if (this.physicsMode) {
@@ -233,10 +312,12 @@ export class ClimbingInput {
     this.finishDrag(event);
   };
 
+  /** Pointer cancel (sortie écran, appel système) : annule le drag en cours. */
   private readonly onPointerCancel = (event: PointerEvent): void => {
     if (event.pointerId === this.activePointer) this.cancelDrag();
   };
 
+  /** Nettoyage fin de drag : releasePointerCapture, reset état, callbacks. */
   private finishDrag(event: PointerEvent): void {
     if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
     this.dragging = false;
@@ -250,6 +331,7 @@ export class ClimbingInput {
     event.preventDefault();
   }
 
+  /** Annulation forcée (désactivation, escape, etc.) : même nettoyage que finishDrag sans événement. */
   private cancelDrag(): void {
     if (this.activePointer !== null && this.canvas.hasPointerCapture(this.activePointer)) {
       this.canvas.releasePointerCapture(this.activePointer);
@@ -264,6 +346,7 @@ export class ClimbingInput {
     this.callbacks.onDragState(false);
   }
 
+  /** Supprime tous les event listeners (cleanup à la destruction). */
   dispose(): void {
     this.canvas.removeEventListener('pointerdown', this.onPointerDown, true);
     this.canvas.removeEventListener('pointermove', this.onPointerMove);

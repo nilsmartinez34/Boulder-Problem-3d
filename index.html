@@ -3,65 +3,456 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#101923" />
+    <meta name="theme-color" content="#0d1b2a" />
+    <meta name="description" content="Block Problem 3D - Simulateur d'escalade de bloc photoréaliste" />
     <title>Block Problem 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <div id="app">
-      <div id="scene-container" aria-label="Mur d'escalade 3D"></div>
+    <div id="app" class="app">
+      <!-- Version badge -->
+      <div id="version-badge" class="version-badge" title="Cliquer pour voir les détails">
+        <span class="version-label">v</span>
+        <span id="version-display">1.0.0</span>
+        <span class="version-date" id="version-date">2025-01-15</span>
+      </div>
+
+      <!-- Main Canvas Container -->
+      <div id="scene-container" class="scene-container" aria-label="Mur d'escalade 3D interactif"></div>
       <div id="vignette" class="vignette"></div>
 
-      <div id="home-screen" class="home-screen">
+      <!-- ========================================================================
+           HOME SCREEN - Écran d'accueil avec sélection mode/bloc
+           ======================================================================== -->
+      <div id="home-screen" class="home-screen" role="dialog" aria-modal="true" aria-labelledby="home-title">
         <div class="home-card">
-          <div class="home-brand"><span class="brand-mark">◆</span><div>BLOCK<span>PROBLEM 3D</span></div></div>
-          <h1>Choisissez votre mode</h1>
-          <p class="home-subtitle">Sélectionnez un mode de jeu et un bloc pour commencer</p>
-          <div class="home-modes">
-            <button class="home-mode-card" data-mode="free" type="button">
-              <span class="mode-icon">🌿</span>
-              <span class="mode-name">Libre</span>
-              <span class="mode-desc">Explorez à votre rythme, sans chrono</span>
-            </button>
-            <button class="home-mode-card" data-mode="competition" type="button">
-              <span class="mode-icon">⏱️</span>
-              <span class="mode-name">Compétition</span>
-              <span class="mode-desc">Chrono de 60 secondes, essayez de battre votre record</span>
+          <div class="home-header">
+            <div class="home-brand">
+              <span class="brand-mark" aria-hidden="true">◆</span>
+              <div class="brand-text">
+                <span>BLOCK</span>
+                <span>PROBLEM 3D</span>
+              </div>
+            </div>
+            <button id="home-settings" class="icon-button settings-btn" type="button" aria-label="Options et paramètres">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
             </button>
           </div>
-          <div class="home-blocks">
-            <label class="home-block-label">Bloc
-              <select id="home-block-select">
-                <option value="comp">Compétition</option>
-                <option value="psycho">Psicobloc</option>
-                <option value="spray">Spraywall coloré</option>
-              </select>
-            </label>
+          
+          <h1 id="home-title">Choisissez votre aventure</h1>
+          <p class="home-subtitle">Sélectionnez un mode, une difficulté et un bloc pour commencer</p>
+
+          <!-- Mode Selection -->
+          <div class="home-section">
+            <h2 class="section-title">Mode de jeu</h2>
+            <div class="mode-grid">
+              <button class="mode-card" data-mode="free" type="button" role="radio" aria-checked="true">
+                <div class="mode-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06a5.5 5.5 0 0 0 7.78 7.78l1.06-1.06a5.5 5.5 0 0 0 7.78-7.78z"></path>
+                  </svg>
+                </div>
+                <div class="mode-info">
+                  <span class="mode-name">Libre</span>
+                  <span class="mode-desc">Explorez sans limite, checkpoints, pas de chrono</span>
+                </div>
+                <span class="mode-radio" aria-hidden="true"></span>
+              </button>
+              <button class="mode-card" data-mode="competition" type="button" role="radio" aria-checked="false">
+                <div class="mode-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                  </svg>
+                </div>
+                <div class="mode-info">
+                  <span class="mode-name">Compétition</span>
+                  <span class="mode-desc">60 secondes, meilleur temps, classement local</span>
+                </div>
+                <span class="mode-radio" aria-hidden="true"></span>
+              </button>
+              <button class="mode-card" data-mode="training" type="button" role="radio" aria-checked="false">
+                <div class="mode-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                  </svg>
+                </div>
+                <div class="mode-info">
+                  <span class="mode-name">Entraînement</span>
+                  <span class="mode-desc">Physique seule, testez les mouvements sans énergie</span>
+                </div>
+                <span class="mode-radio" aria-hidden="true"></span>
+              </button>
+            </div>
           </div>
-          <button id="home-start" class="button accent home-start-btn" type="button">Commencer à grimper</button>
+
+          <!-- Difficulty Selection -->
+          <div class="home-section">
+            <h2 class="section-title">Difficulté</h2>
+            <div class="difficulty-slider">
+              <input type="range" id="difficulty-select" min="1" max="5" value="2" step="1" aria-label="Niveau de difficulté">
+              <div class="difficulty-labels">
+                <span data-level="1" class="diff-label active">Initiation</span>
+                <span data-level="2" class="diff-label">Débutant</span>
+                <span data-level="3" class="diff-label">Intermédiaire</span>
+                <span data-level="4" class="diff-label">Avancé</span>
+                <span data-level="5" class="diff-label">Expert</span>
+              </div>
+              <div class="difficulty-preview" id="difficulty-preview">
+                <span class="preview-grade">Grade: <strong id="preview-grade">5A</strong></span>
+                <span class="preview-desc" id="preview-desc">Mouvements fluides, bonnes prises</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Block Selection -->
+          <div class="home-section">
+            <h2 class="section-title">Bloc à grimper</h2>
+            <div class="block-carousel" id="block-carousel" role="listbox" aria-label="Sélection du bloc">
+              <!-- Blocks injected by JS -->
+            </div>
+            <div class="carousel-nav">
+              <button id="carousel-prev" class="icon-button" type="button" aria-label="Bloc précédent">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <div class="carousel-indicators" id="carousel-indicators" aria-label="Navigation blocs"></div>
+              <button id="carousel-next" class="icon-button" type="button" aria-label="Bloc suivant">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Start Button -->
+          <button id="home-start" class="button accent home-start-btn" type="button">
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+            </span>
+            <span>Commencer l'ascension</span>
+          </button>
+
+          <!-- Quick Links -->
+          <div class="home-footer">
+            <button id="home-credits" class="ghost-button" type="button">Crédits</button>
+            <button id="home-changelog" class="ghost-button" type="button">Journal des modifications</button>
+          </div>
         </div>
       </div>
 
-      <header class="topbar">
-        <div class="brand"><span class="brand-mark">◆</span><div>BLOCK<span>PROBLEM 3D</span></div></div>
-        <div class="top-actions">
-          <button id="home-button" class="button secondary" type="button">🏠 Accueil</button>
-          <label class="select-label">Bloc
-            <select id="block-style">
-              <option value="comp">Compétition</option>
-              <option value="psycho">Psicobloc</option>
-              <option value="spray">Spraywall coloré</option>
-            </select>
-          </label>
-          <label class="select-label">Mode
-            <select id="game-mode">
-              <option value="free">Libre</option>
-              <option value="competition">Compétition</option>
-            </select>
-          </label>
-          <button id="read-mode" class="button secondary" type="button">◎ Lecture</button>
-          <button id="physics-mode" class="button secondary" type="button">⚙ Test physique</button>
-          <button id="free-mode" class="button secondary" type="button" aria-pressed="false">Libre</button>
-          <button id="route-setter-toggle" class="button secondary" type="button">⚒ Route setter</button>
+      <!-- ========================================================================
+           SETTINGS MODAL - Options et paramètres
+           ======================================================================== -->
+      <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-backdrop" tabindex="-1"></div>
+        <div class="modal-content settings-content">
+          <div class="modal-header">
+            <h2 id="settings-title">Options</h2>
+            <button id="settings-close" class="icon-button" type="button" aria-label="Fermer">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+          <div class="modal-body">
+            <nav class="settings-tabs" role="tablist" aria-label="Catégories d'options">
+              <button class="settings-tab active" data-tab="graphics" role="tab" aria-selected="true">🎨 Graphismes</button>
+              <button class="settings-tab" data-tab="audio" role="tab" aria-selected="false">🔊 Audio</button>
+              <button class="settings-tab" data-tab="gameplay" role="tab" aria-selected="false">🎮 Gameplay</button>
+              <button class="settings-tab" data-tab="controls" role="tab" aria-selected="false">⌨️ Contrôles</button>
+              <button class="settings-tab" data-tab="advanced" role="tab" aria-selected="false">⚙️ Avancé</button>
+            </nav>
+
+            <div class="settings-panels">
+              <!-- Graphics Panel -->
+              <div class="settings-panel active" data-panel="graphics" role="tabpanel">
+                <fieldset>
+                  <legend>Qualité visuelle</legend>
+                  <div class="setting-row">
+                    <label for="quality-preset">Préréglage</label>
+                    <select id="quality-preset">
+                      <option value="performance">Performance (60 FPS garantis)</option>
+                      <option value="balanced" selected>Équilibré (recommandé)</option>
+                      <option value="cinematic">Cinématique (qualité max)</option>
+                      <option value="ultra">Ultra (expérimental)</option>
+                    </select>
+                  </div>
+                  <div class="setting-row">
+                    <label for="render-scale">Échelle de rendu</label>
+                    <input type="range" id="render-scale" min="0.5" max="2" step="0.1" value="1">
+                    <output for="render-scale" id="render-scale-value">100%</output>
+                  </div>
+                  <div class="setting-row">
+                    <label for="shadow-quality">Qualité des ombres</label>
+                    <select id="shadow-quality">
+                      <option value="low">Faible (1024)</option>
+                      <option value="medium" selected>Moyenne (2048)</option>
+                      <option value="high">Haute (4096)</option>
+                    </select>
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend>Effets visuels</legend>
+                  <div class="toggle-grid">
+                    <label class="toggle-label">
+                      <input type="checkbox" id="fx-ssao" checked> SSAO (Occlusion ambiante)
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="fx-ssr"> SSR (Reflets écran)
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="fx-volumetric" checked> Volumétrique (God rays)
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="fx-bloom" checked> Bloom
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="fx-chromatic" checked> Aberration chromatique
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="fx-vignette" checked> Vignette
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="fx-film-grain"> Film grain
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="fx-dof"> Profondeur de champ
+                    </label>
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend>Ambiance</legend>
+                  <div class="setting-row">
+                    <label for="hdri-select">Environnement (HDRI)</label>
+                    <select id="hdri-select">
+                      <option value="climbing_gym">Salle d'escalade</option>
+                      <option value="warehouse">Entrepôt industriel</option>
+                      <option value="studio">Studio photo</option>
+                      <option value="outdoor">Extérieur ensoleillé</option>
+                      <option value="nightclub">Ambiance nuit</option>
+                    </select>
+                  </div>
+                  <div class="setting-row">
+                    <label for="env-intensity">Intensité environnement</label>
+                    <input type="range" id="env-intensity" min="0" max="2" step="0.1" value="1">
+                    <output for="env-intensity" id="env-intensity-value">1.0</output>
+                  </div>
+                  <div class="setting-row">
+                    <label for="exposure">Exposition</label>
+                    <input type="range" id="exposure" min="0.5" max="2" step="0.05" value="1.16">
+                    <output for="exposure" id="exposure-value">1.16</output>
+                  </div>
+                </fieldset>
+              </div>
+
+              <!-- Audio Panel -->
+              <div class="settings-panel" data-panel="audio" role="tabpanel">
+                <fieldset>
+                  <legend>Volumes</legend>
+                  <div class="setting-row">
+                    <label for="vol-master">Principal</label>
+                    <input type="range" id="vol-master" min="0" max="1" step="0.05" value="0.7">
+                    <output for="vol-master" id="vol-master-value">70%</output>
+                  </div>
+                  <div class="setting-row">
+                    <label for="vol-sfx">Effets (glissade, prise, chute)</label>
+                    <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="0.8">
+                    <output for="vol-sfx" id="vol-sfx-value">80%</output>
+                  </div>
+                  <div class="setting-row">
+                    <label for="vol-ambient">Ambiance salle</label>
+                    <input type="range" id="vol-ambient" min="0" max="1" step="0.05" value="0.3">
+                    <output for="vol-ambient" id="vol-ambient-value">30%</output>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Spatialisation</legend>
+                  <div class="toggle-grid">
+                    <label class="toggle-label">
+                      <input type="checkbox" id="audio-spatial" checked> Audio 3D positionnel
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="audio-reverb" checked> Réverbération salle
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="audio-doppler"> Effet Doppler
+                    </label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <!-- Gameplay Panel -->
+              <div class="settings-panel" data-panel="gameplay" role="tabpanel">
+                <fieldset>
+                  <legend>Physique &amp; Assistance</legend>
+                  <div class="toggle-grid">
+                    <label class="toggle-label">
+                      <input type="checkbox" id="gp-auto-suggest" checked> Suggestions techniques auto
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="gp-show-vectors"> Vecteurs de traction
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="gp-energy-regen"> Régénération énergie visible
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="gp-slip-warning"> Avertissement glissade (visuel + audio)
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="gp-magnesia-particles"> Particules magnésie
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="gp-screen-shake"> Screen shake (chute/glissade)
+                    </label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Difficulté dynamique</legend>
+                  <div class="setting-row">
+                    <label for="gp-adaptive">Adaptation auto</label>
+                    <select id="gp-adaptive">
+                      <option value="off">Désactivé</option>
+                      <option value="subtle" selected>Subtil (±1 niveau)</option>
+                      <option value="moderate">Modéré (±2 niveaux)</option>
+                    </select>
+                  </div>
+                </fieldset>
+              </div>
+
+              <!-- Controls Panel -->
+              <div class="settings-panel" data-panel="controls" role="tabpanel">
+                <fieldset>
+                  <legend>Souris / Trackpad</legend>
+                  <div class="setting-row">
+                    <label for="ctrl-sensitivity">Sensibilité caméra</label>
+                    <input type="range" id="ctrl-sensitivity" min="0.5" max="3" step="0.1" value="1">
+                    <output for="ctrl-sensitivity" id="ctrl-sensitivity-value">1.0x</output>
+                  </div>
+                  <div class="setting-row">
+                    <label for="ctrl-invert-y">Inverser Y</label>
+                    <input type="checkbox" id="ctrl-invert-y">
+                  </div>
+                  <div class="setting-row">
+                    <label for="ctrl-drag-threshold">Seuil drag (px)</label>
+                    <input type="range" id="ctrl-drag-threshold" min="2" max="20" step="1" value="4">
+                    <output for="ctrl-drag-threshold" id="ctrl-drag-threshold-value">4px</output>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Clavier (raccourcis)</legend>
+                  <div class="keybind-grid">
+                    <div class="keybind-row"><kbd>1-4</kbd><span>Sélection membre</span></div>
+                    <div class="keybind-row"><kbd>T</kbd><span>Torse</span></div>
+                    <div class="keybind-row"><kbd>F / S</kbd><span>Drapeau / Adhérence</span></div>
+                    <div class="keybind-row"><kbd>D</kbd><span>Drop-knee</span></div>
+                    <div class="keybind-row"><kbd>H</kbd><span>Rotation bassin</span></div>
+                    <div class="keybind-row"><kbd>M</kbd><span>Match</span></div>
+                    <div class="keybind-row"><kbd>Espace</kbd><span>Tirer / Pousser</span></div>
+                    <div class="keybind-row"><kbd>R</kbd><span>Reset / Relâcher</span></div>
+                    <div class="keybind-row"><kbd>C</kbd><span>Checkpoint</span></div>
+                    <div class="keybind-row"><kbd>V</kbd><span>Restaurer</span></div>
+                    <div class="keybind-row"><kbd>Tab</kbd><span>Mode Lecture</span></div>
+                    <div class="keybind-row"><kbd>P</kbd><span>Test Physique</span></div>
+                    <div class="keybind-row"><kbd>O</kbd><span>Route Setter</span></div>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Manette (Gamepad)</legend>
+                  <div class="toggle-grid">
+                    <label class="toggle-label">
+                      <input type="checkbox" id="ctrl-gamepad" checked> Activer
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="ctrl-vibration"> Vibration
+                    </label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <!-- Advanced Panel -->
+              <div class="settings-panel" data-panel="advanced" role="tabpanel">
+                <fieldset>
+                  <legend>Développement &amp; Debug</legend>
+                  <div class="toggle-grid">
+                    <label class="toggle-label">
+                      <input type="checkbox" id="adv-show-fps"> Afficher FPS
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="adv-show-physics"> Debug physique
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="adv-show-ik"> Debug IK
+                    </label>
+                    <label class="toggle-label">
+                      <input type="checkbox" id="adv-wireframe"> Wireframe
+                    </label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Données &amp; Cache</legend>
+                  <div class="button-row">
+                    <button id="clear-cache" class="button danger" type="button">Vider le cache localStorage</button>
+                    <button id="export-save" class="button" type="button">Exporter la sauvegarde</button>
+                    <label class="button file-button">Importer<input id="import-save" type="file" accept=".json"></label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Version &amp; Build</legend>
+                  <div class="version-info" id="version-info">
+                    <!-- Injected by JS -->
+                  </div>
+                </fieldset>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button id="settings-reset" class="button secondary" type="button">Réinitialiser les défauts</button>
+            <button id="settings-save" class="button accent" type="button">Appliquer et fermer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================================
+           TOP BAR - Barre supérieure en jeu
+           ======================================================================== -->
+      <header class="topbar" id="topbar">
+        <div class="topbar-left">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">◆</span>
+            <div class="brand-text"><span>BLOCK</span><span>PROBLEM 3D</span></div>
+          </div>
+          <div class="topbar-divider" aria-hidden="true"></div>
+          <div class="block-info" id="block-info">
+            <span class="block-difficulty-badge" id="block-difficulty-badge">5A</span>
+            <span id="topbar-block-name">Démo compétition</span>
+          </div>
+        </div>
+        <div class="topbar-center">
+          <div class="mode-indicator" id="mode-indicator">
+            <span class="mode-dot" aria-hidden="true"></span>
+            <span id="mode-text">Libre</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="topbar-actions">
+            <button id="read-mode" class="icon-button" type="button" aria-label="Mode Lecture (Tab)" title="Mode Lecture [Tab]">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 0 1 22 8 16 1 0"></polygon><path d="M8 16l7-8 7 8"></path></svg>
+            </button>
+            <button id="physics-mode" class="icon-button" type="button" aria-label="Test Physique (P)" title="Test Physique [P]">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+            </button>
+            <button id="route-setter-toggle" class="icon-button" type="button" aria-label="Route Setter (O)" title="Route Setter [O]">
+              <svg width="20" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+            </button>
+            <button id="home-button" class="button secondary" type="button">🏠 Accueil</button>
+          </div>
         </div>
       </header>
 

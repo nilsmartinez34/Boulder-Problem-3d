@@ -1,5 +1,8 @@
 import type { BodySelection, BoulderDefinition, BlockStyle, ForceDirection, GameMode, LimbId, PhysicsFrame, ValidationReport } from '../domain/types';
 
+/**
+ * Callbacks vers GameController pour actions HUD.
+ */
 export interface HudCallbacks {
   onLimbSelect: (limbId: LimbId) => void;
   onTorsoSelect: () => void;
@@ -16,12 +19,14 @@ export interface HudCallbacks {
   onFallReset: () => void;
 }
 
+/** Récupère un élément DOM par ID (throw si absent). */
 function byId<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
   if (!element) throw new Error(`Élément HTML introuvable : ${id}`);
   return element as T;
 }
 
+/** Formate secondes en MM:SS. */
 function formatTime(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(whole / 60)).padStart(2, '0')}:${String(whole % 60).padStart(2, '0')}`;
@@ -34,6 +39,14 @@ const limbLabels: Record<LimbId, string> = {
   rightFoot: 'Pied D',
 };
 
+/**
+ * HUD (Heads-Up Display) : panneau commandes, barres énergie/glissade, lecture zip,
+ * sélection membres, techniques, forces, modes, toasts, overlay chute.
+ * Bind les boutons DOM vers callbacks GameController.
+ * Met à jour l'affichage chaque frame via `update()`.
+ *
+ * @module game/hud
+ */
 export class Hud {
   private readonly panel = byId<HTMLElement>('hud-panel');
   private readonly panelToggle = byId<HTMLButtonElement>('hud-toggle');
@@ -70,6 +83,9 @@ export class Hud {
   private toastTimeout: number | undefined;
   private physicsMode = false;
 
+  /**
+   * @param callbacks Implémentation des callbacks par GameController
+   */
   constructor(callbacks: HudCallbacks) {
     this.panelToggle.addEventListener('click', () => {
       this.setPanelHidden(!this.panel.classList.contains('hidden'));
@@ -99,6 +115,7 @@ export class Hud {
     this.modeSelect.addEventListener('change', () => callbacks.onModeChange(this.modeSelect.value as GameMode));
   }
 
+  /** Masque/affiche le panneau HUD (toggle). Met à jour aria pour accessibilité. */
   private setPanelHidden(hidden: boolean): void {
     this.panel.classList.toggle('hidden', hidden);
     this.panelToggle.classList.toggle('is-hidden', hidden);
@@ -107,6 +124,7 @@ export class Hud {
     this.panelToggle.textContent = hidden ? 'Commandes' : 'Masquer';
   }
 
+  /** Synchronise l'HUD avec le bloc courant (style, mode, nom, description lecture). */
   syncBlock(block: BoulderDefinition): void {
     this.styleSelect.value = block.style;
     this.modeSelect.value = block.mode;
@@ -121,6 +139,11 @@ export class Hud {
         : 'Orbite et zoomez pour analyser les appuis. Les flèches indiquent la traction optimale.';
   }
 
+  /**
+   * Met à jour l'affichage chaque frame.
+   * Barres énergie (couleur corail si <25), glissade, texte zip (contexte: falling/slip/resting/stable),
+   * vignette (active si slipRisk>0.55), timer, essai, sélection membre/buste.
+   */
   update(frame: PhysicsFrame, block: BoulderDefinition, selectedPart: BodySelection, attempt: number, elapsed: number): void {
     const energy = Math.round(frame.energy);
     const slip = Math.round(frame.slipProgress * 100);
@@ -145,6 +168,7 @@ export class Hud {
     this.torsoButton.classList.toggle('selected', selectedPart === 'torso');
   }
 
+  /** Active/désactive mode Test Physique : bascule UI, boutons, instructions aide. */
   setPhysicsMode(enabled: boolean): void {
     if (this.physicsMode === enabled) return;
     this.physicsMode = enabled;
@@ -159,16 +183,19 @@ export class Hud {
     this.setDragState(false);
   }
 
+  /** Active/désactive mode Lecture (bouton toggle). */
   setReadMode(enabled: boolean): void {
     this.readButton.textContent = enabled ? '▶ Grimper' : '◎ Lecture';
     this.readButton.classList.toggle('accent', enabled);
   }
 
+  /** Ouvre/ferme Route Setter (bouton toggle). */
   setRouteSetterOpen(open: boolean): void {
     this.routeButton.textContent = open ? '▶ Fermer l’atelier' : '⚒ Route setter';
     this.routeButton.classList.toggle('accent', open);
   }
 
+  /** Met à jour le texte d'état du drag (membre/buste/rien). */
   setDragState(active: boolean, limbId?: LimbId, body = false): void {
     if (active && body) this.dragState.textContent = 'Drag : buste — relâcher pour déplacer';
     else if (active && limbId) this.dragState.textContent = `Drag : ${limbLabels[limbId]}`;
@@ -177,12 +204,14 @@ export class Hud {
       : 'Sélectionnez un membre ou glissez le buste';
   }
 
+  /** Surligne le bouton technique active (flag/smear). */
   setTechniqueActive(technique: 'flag' | 'smear'): void {
     this.techniqueButtons.forEach((button) => {
       button.classList.toggle('active', button.dataset.technique === technique);
     });
   }
 
+  /** Affiche un toast temporaire (2.8s). */
   toast(message: string): void {
     this.toastElement.textContent = message;
     this.toastElement.classList.add('visible');
@@ -190,10 +219,12 @@ export class Hud {
     this.toastTimeout = window.setTimeout(() => this.toastElement.classList.remove('visible'), 2800);
   }
 
+  /** Affiche le meilleur temps local (MM:SS ou —). */
   setBestTime(seconds: number | null): void {
     this.bestTimeElement.textContent = seconds === null ? 'Meilleur temps local : —' : `Meilleur temps local : ${formatTime(seconds)}`;
   }
 
+  /** Affiche résumé validation (score, erreurs, couleur mint/coral). */
   showValidation(report: ValidationReport): void {
     this.validationSummary.textContent = report.ok
       ? `Bloc validé · score ${report.score}/100 · ${report.stats.connectedHolds} prises connectées`
@@ -201,12 +232,14 @@ export class Hud {
     this.validationSummary.style.color = report.ok ? 'var(--mint)' : 'var(--coral)';
   }
 
+  /** Affiche l'overlay de chute (psycho = PLOUF, comp = ZIP). */
   showFall(psycho: boolean): void {
     this.fallTitle.textContent = psycho ? 'PLOUF' : 'ZIP !';
     this.fallMessage.textContent = psycho ? 'La traversée s’arrête dans l’eau. Préparez une nouvelle tentative.' : 'Le zip a dépassé sa fenêtre de rattrapage.';
     this.fallOverlay.classList.remove('hidden');
   }
 
+  /** Masque l'overlay de chute. */
   hideFall(): void {
     this.fallOverlay.classList.add('hidden');
   }

@@ -3,12 +3,33 @@ import { clamp, distanceVec3, signedSupportDistance } from './math';
 import { findHold } from '../domain/block';
 import type { BoulderDefinition, ValidationIssue, ValidationReport } from '../domain/types';
 
-const HAND_REACH = 1.08;
+/**
+ * Validateur de blocs d'escalade (route setter).
+ * Exécuté dans un Web Worker pour ne pas bloquer le thread principal.
+ * Vérifie : départ valide (4 appuis distincts), top existant, stabilité départ,
+ * connectivité graphe (portée anatomique), prises isolées, espacements excessifs,
+ * marge énergétique estimée, prises hors mur, paramètres invalides.
+ * Retourne un ValidationReport avec score, issues (error/warning/info) et stats.
+ *
+ * @module core/validator
+ */
 
+const HAND_REACH = 1.08;  // Portée de référence pour le graphe de connectivité (m)
+
+/**
+ * Vérifie que toutes les valeurs d'un tableau sont uniques.
+ * @param values Tableau de chaînes
+ * @returns true si toutes uniques
+ */
 function uniqueValues(values: readonly string[]): boolean {
   return new Set(values).size === values.length;
 }
 
+/**
+ * Valide la configuration de départ : 2 mains + 2 pieds distincts, tous existants dans le bloc.
+ * @param block Définition du bloc
+ * @returns true si départ valide
+ */
 function startIsValid(block: BoulderDefinition): boolean {
   const handIds = block.start.hands;
   const footIds = block.start.feet;
@@ -23,6 +44,14 @@ function startIsValid(block: BoulderDefinition): boolean {
   );
 }
 
+/**
+ * Construit le graphe de connectivité entre prises basé sur la portée anatomique.
+ * Effectue un BFS depuis les prises de départ (mains) pour trouver les prises accessibles.
+ * Calcule aussi le maxReachRatio (distance max entre prises voisines / portée).
+ *
+ * @param block Définition du bloc
+ * @returns { visited: Set des IDs accessibles, adjacency: Map liste adjacence, maxReachRatio }
+ */
 function buildConnectivity(block: BoulderDefinition): {
   visited: Set<string>;
   adjacency: Map<string, string[]>;
@@ -30,8 +59,10 @@ function buildConnectivity(block: BoulderDefinition): {
 } {
   const adjacency = new Map<string, string[]>();
   let maxReachRatio = 0;
+  // Portée effective réduite par le dévers
   const reach = HAND_REACH * (1 - block.wall.overhang * 0.12);
   for (const hold of block.holds) adjacency.set(hold.id, []);
+  // Crée les arêtes : deux prises connectées si distance <= portée
   for (let i = 0; i < block.holds.length; i += 1) {
     for (let j = i + 1; j < block.holds.length; j += 1) {
       const a = block.holds[i];
@@ -44,6 +75,7 @@ function buildConnectivity(block: BoulderDefinition): {
     }
   }
 
+  // Max reach ratio = plus grand écart entre prises voisines / portée
   for (const hold of block.holds) {
     let nearest = Number.POSITIVE_INFINITY;
     for (const other of block.holds) {
@@ -52,6 +84,7 @@ function buildConnectivity(block: BoulderDefinition): {
     if (Number.isFinite(nearest)) maxReachRatio = Math.max(maxReachRatio, nearest / reach);
   }
 
+  // BFS depuis les prises de départ (mains)
   const visited = new Set<string>();
   const queue: string[] = [];
   for (const id of block.start.hands) {
@@ -72,6 +105,27 @@ function buildConnectivity(block: BoulderDefinition): {
   return { visited, adjacency, maxReachRatio };
 }
 
+/**
+ * Valide un bloc d'escalade complet.
+ * Exécuté dans le worker de validation (src/workers/validation.worker.ts).
+ *
+ * Vérifications (dans l'ordre) :
+ * 1. **INVALID_START** (error) : départ = 2 mains + 2 pieds distincts existants
+ * 2. **INVALID_TOP** (error) : top non vide, toutes prises existantes
+ * 3. **START_UNSTABLE** (error) : CoM de départ dans l'enveloppe d'appuis (marge > 0.08m)
+ * 4. **TOP_UNREACHABLE** (error) : au moins une prise de top accessible depuis le départ
+ * 5. **ISOLATED_HOLDS** (warning) : prises non connectées au graphe
+ * 6. **LONG_REACH** (warning) : maxReachRatio > 1.35 (prises très espacées)
+ * 7. **LOW_ENERGY_MARGIN** (warning) : énergie estimée < 35 si top accessible
+ * 8. **OUTSIDE_WALL** (error) : prises hors limites du mur (width/height)
+ * 9. **INVALID_HOLD_PARAMETERS** (error) : gripQuality/restFactor/chalkWear ∈ [0,1],
+ *    frictionCoeff ∈ [0,2], depthMm >= 0
+ *
+ * Score = f(énergie estimée, départ valide, top accessible, nb erreurs)
+ *
+ * @param block Définition du bloc à valider
+ * @returns ValidationReport avec ok, score (0-100), issues[], stats
+ */
 export function validateBlock(block: BoulderDefinition): ValidationReport {
   const issues: ValidationIssue[] = [];
   const startValid = startIsValid(block);
@@ -130,6 +184,7 @@ export function validateBlock(block: BoulderDefinition): ValidationReport {
     });
   }
 
+  // Estimation énergie : base 100 - coût prises visitées - pénalité dévers - pénalité écart
   let energyCost = 0;
   for (const hold of block.holds) {
     if (visited.has(hold.id)) energyCost += (1 - hold.gripQuality) * 1.8;

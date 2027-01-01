@@ -22,6 +22,20 @@ import {
   vec3,
 } from './math';
 
+/**
+ * Moteur de physique de gameplay pour l'escalade de bloc.
+ * Modèle lisible (pas un solveur de contacts rigide) centré sur :
+ * - Enveloppe convexe d'appuis (support hull) et distance signée du CoM
+ * - Énergie, repos, risque de glissade avec hystérésis
+ * - Fenêtre zip (rattrapage) et chute contrôlée
+ * - Portée anatomique, coût énergétique, techniques (drapeau, adhérence, drop-knee, bassin, match)
+ *
+ * Toutes les fonctions mutent `ClimberState` in-place. `PhysicsFrame` est un objet de sortie
+ * réutilisé (scratch) pour éviter les allocations dans la boucle d'animation.
+ *
+ * @module core/physics
+ */
+
 export const LIMB_IDS: readonly LimbId[] = ['leftHand', 'rightHand', 'leftFoot', 'rightFoot'];
 
 const limbLabel: Record<LimbId, string> = {
@@ -31,6 +45,12 @@ const limbLabel: Record<LimbId, string> = {
   rightFoot: 'Pied droit',
 };
 
+/**
+ * Position de repos (home) d'un membre quand il n'est sur aucune prise.
+ * Utilisé pour l'initialisation et quand un membre est relâché.
+ * @param limbId Identifiant du membre
+ * @returns Position Vec3 en mètres (repère mur XY, Z sortant)
+ */
 function homeForLimb(limbId: LimbId): Vec3 {
   switch (limbId) {
     case 'leftHand':
@@ -44,6 +64,12 @@ function homeForLimb(limbId: LimbId): Vec3 {
   }
 }
 
+/**
+ * Identifiant de la prise de départ pour un membre selon la définition du bloc.
+ * @param block Définition du bloc (contient start.hands/feet)
+ * @param limbId Membre concerné
+ * @returns ID de la prise de départ ou null
+ */
 function initialHoldId(block: BoulderDefinition, limbId: LimbId): string | null {
   switch (limbId) {
     case 'leftHand':
@@ -57,6 +83,11 @@ function initialHoldId(block: BoulderDefinition, limbId: LimbId): string | null 
   }
 }
 
+/**
+ * Crée un objet PhysicsFrame initialisé (scratch object pour la boucle de physique).
+ * Réutilisé à chaque frame pour éviter la pression GC.
+ * @returns PhysicsFrame avec valeurs par défaut (énergie=100, stable=true)
+ */
 export function createPhysicsFrame(): PhysicsFrame {
   return {
     energy: 100,
@@ -71,6 +102,13 @@ export function createPhysicsFrame(): PhysicsFrame {
   };
 }
 
+/**
+ * Reconstruit l'enveloppe convexe des appuis (support hull) à partir des membres actifs.
+ * Inclut : prises tenues, points de drapeau/adérence. Si aucun appui, utilise le CoM projeté au sol.
+ * Mutate `state.supportHull`.
+ * @param state État du grimpeur (muté)
+ * @param block Définition du bloc pour retrouver les positions des prises
+ */
 export function rebuildSupportHull(state: ClimberState, block: BoulderDefinition): void {
   const points: Vec3[] = [];
   for (const limbId of LIMB_IDS) {
@@ -86,6 +124,13 @@ export function rebuildSupportHull(state: ClimberState, block: BoulderDefinition
   state.supportHull = convexHull(points);
 }
 
+/**
+ * Crée l'état initial du grimpeur pour un bloc donné.
+ * Place les 4 membres sur les prises de départ (ou home), calcule le CoM initial
+ * comme centroïde des appuis, et construit l'enveloppe de support.
+ * @param block Définition du bloc (mur, prises, départ)
+ * @returns Nouveau ClimberState prêt à jouer
+ */
 export function createClimberState(block: BoulderDefinition): ClimberState {
   const limbs = {} as ClimberState['limbs'];
   const supportPoints: Vec3[] = [];
@@ -102,11 +147,12 @@ export function createClimberState(block: BoulderDefinition): ClimberState {
     };
     supportPoints.push(copyVec3(target));
   }
+  // Centroïde des 4 points d'appui initiaux
   const center = supportPoints.reduce(
     (sum, point) => vec3(sum.x + point.x / supportPoints.length, sum.y + point.y / supportPoints.length, sum.z + point.z / supportPoints.length),
     vec3(),
   );
-  center.z = 0.48;
+  center.z = 0.48; // Hauteur typique du CoM au départ
   const state: ClimberState = {
     com: center,
     energy: 100,
@@ -125,23 +171,48 @@ export function createClimberState(block: BoulderDefinition): ClimberState {
   return state;
 }
 
+/**
+ * Calcule la position de la racine articulaire (épaule/hanche) d'un membre
+ * relativement au CoM du grimpeur.
+ * @param com Centre de masse du grimpeur
+ * @param limbId Membre concerné
+ * @returns Position de la racine en mètres
+ */
 export function limbRootAt(com: Vec3, limbId: LimbId): Vec3 {
   const side = limbId === 'leftHand' || limbId === 'leftFoot' ? -1 : 1;
   const hand = limbId === 'leftHand' || limbId === 'rightHand';
   return hand
-    ? vec3(com.x + side * 0.22, com.y + 0.28, com.z + 0.04)
-    : vec3(com.x + side * 0.14, com.y - 0.14, com.z + 0.04);
+    ? vec3(com.x + side * 0.22, com.y + 0.28, com.z + 0.04)   // Épaules : écart 0.44m, hauteur +0.28m
+    : vec3(com.x + side * 0.14, com.y - 0.14, com.z + 0.04);   // Hanches : écart 0.28m, hauteur -0.14m
 }
 
+/**
+ * Racine du membre pour l'état courant (raccourci vers `limbRootAt(state.com, ...)`).
+ * @param state État du grimpeur
+ * @param limbId Membre
+ * @returns Position de la racine
+ */
 export function limbRoot(state: ClimberState, limbId: LimbId): Vec3 {
   return limbRootAt(state.com, limbId);
 }
 
+/**
+ * Portée anatomique maximale d'un membre pour ce bloc.
+ * Base : mains 1.08m, pieds 1.15m. Réduite par le dévers du mur (overhang).
+ * @param block Définition du bloc (contient wall.overhang)
+ * @param limbId Membre
+ * @returns Portée en mètres
+ */
 export function limbReach(block: BoulderDefinition, limbId: LimbId): number {
   const base = limbId === 'leftHand' || limbId === 'rightHand' ? 1.08 : 1.15;
   return base * (1 - block.wall.overhang * 0.1);
 }
 
+/**
+ * Déplace le CoM vers le centroïde des cibles des 4 membres (interpolation douce).
+ * Appelé après chaque placement/relâchement/déplacement pour recalculer la posture.
+ * @param state État du grimpeur (muté)
+ */
 function shiftCoMTowardLimbs(state: ClimberState): void {
   let x = 0;
   let y = 0;
@@ -157,6 +228,17 @@ function shiftCoMTowardLimbs(state: ClimberState): void {
   state.com.z = 0.48;
 }
 
+/**
+ * Place un membre sur une prise.
+ * Vérifie : pas en chute, prise existe, portée anatomique (avec marge 12%), énergie suffisante.
+ * Applique coût énergétique (distance + qualité de prise), pénalité match si deux mains sur même prise.
+ * Met à jour chalkWear de la prise, recalcule CoM et support hull.
+ * @param state État du grimpeur (muté)
+ * @param block Définition du bloc
+ * @param limbId Membre à placer
+ * @param holdId ID de la prise cible
+ * @returns ActionResult (ok + message, ou erreur)
+ */
 export function placeLimb(
   state: ClimberState,
   block: BoulderDefinition,
@@ -193,6 +275,14 @@ export function placeLimb(
   };
 }
 
+/**
+ * Relâche un membre (retire de la prise, annule drapeau/adérence, ramène à home).
+ * Coût énergétique faible (0.5). Recalcule CoM et support hull.
+ * @param state État du grimpeur (muté)
+ * @param block Définition du bloc
+ * @param limbId Membre à relâcher
+ * @returns ActionResult
+ */
 export function releaseLimb(
   state: ClimberState,
   block: BoulderDefinition,
@@ -219,6 +309,17 @@ export function releaseLimb(
   };
 }
 
+/**
+ * Place un pied en drapeau (flag) ou en adhérence (smear) sur un point du mur.
+ * Réservé aux pieds. Pas de prise (holdId = null). Z cible = 0.025m (collé au mur).
+ * Coût : distance * 0.35 + 1. Recalcule CoM et support hull.
+ * @param state État du grimpeur (muté)
+ * @param block Définition du bloc
+ * @param limbId Pied concerné (leftFoot/rightFoot)
+ * @param target Point cible sur le mur (XY), Z ignoré
+ * @param technique 'flag' ou 'smear'
+ * @returns ActionResult
+ */
 export function moveLimbToPoint(
   state: ClimberState,
   block: BoulderDefinition,
@@ -248,6 +349,16 @@ export function moveLimbToPoint(
   return { ok: true, message: technique === 'flag' ? 'Drapeau posé.' : 'Adhérence sur le mur.' };
 }
 
+/**
+ * Déplace le buste (CoM) par drag du joueur.
+ * Vérifie : pas en chute, distance > seuil, limite maxStep (0.32m), bornes dans le mur,
+ * tous les membres restent à portée après déplacement.
+ * Coût : distance * 4.5 + 0.6. Met à jour slipProgress/slipRisk selon amélioration/détérioration du support.
+ * @param state État du grimpeur (muté)
+ * @param block Définition du bloc
+ * @param target Position cible du CoM (sera clampée)
+ * @returns ActionResult
+ */
 export function moveClimberBody(state: ClimberState, block: BoulderDefinition, target: Vec3): ActionResult {
   if (state.falling) return { ok: false, message: 'Le grimpeur est en chute.' };
   const delta = subVec3(target, state.com);
@@ -264,6 +375,7 @@ export function moveClimberBody(state: ClimberState, block: BoulderDefinition, t
   const actualDistance = distanceVec3(state.com, desired);
   if (actualDistance < 0.005) return { ok: true, message: 'Buste déjà positionné.' };
 
+  // Vérifie que tous les membres restent à portée après le déplacement
   for (const limbId of LIMB_IDS) {
     const reachDistance = distanceVec3(limbRootAt(desired, limbId), state.limbs[limbId].target);
     if (reachDistance > limbReach(block, limbId) * 1.12) {
@@ -292,6 +404,16 @@ export function moveClimberBody(state: ClimberState, block: BoulderDefinition, t
   };
 }
 
+/**
+ * Applique une force de traction (pull) ou poussée (push) avec un membre.
+ * Direction = vecteur racine→cible (pull) ou opposé (push). Amplitude modulée par qualité de prise.
+ * Délègue le déplacement du CoM à `moveClimberBody`. Réduit slipProgress et slipRisk.
+ * @param state État du grimpeur (muté)
+ * @param block Définition du bloc
+ * @param limbId Membre actif
+ * @param force 'pull' (tirer) ou 'push' (pousser)
+ * @returns ActionResult
+ */
 export function applyLimbForce(
   state: ClimberState,
   block: BoulderDefinition,
@@ -325,12 +447,24 @@ export function applyLimbForce(
   return { ok: true, message: `${action} avec ${limbLabel[limbId].toLowerCase()}.` };
 }
 
+/**
+ * Vérifie si le top est validé : les deux mains sur les prises de top (ou une main sur chaque).
+ * @param state État du grimpeur
+ * @param block Définition du bloc (contient top.hands)
+ * @returns true si top complété
+ */
 export function isTopCompleted(state: ClimberState, block: BoulderDefinition): boolean {
   return block.top.hands.every((holdId) =>
     state.limbs.leftHand.holdId === holdId || state.limbs.rightHand.holdId === holdId,
   );
 }
 
+/**
+ * Qualité de préhension moyenne des mains (pondérée par usure magnésie).
+ * @param state État du grimpeur
+ * @param block Définition du bloc
+ * @returns Moyenne gripQuality * (1 - chalkWear * 0.35) sur les mains en prise, 0 si aucune
+ */
 function handGrip(state: ClimberState, block: BoulderDefinition): number {
   let total = 0;
   let count = 0;
@@ -344,6 +478,12 @@ function handGrip(state: ClimberState, block: BoulderDefinition): number {
   return count === 0 ? 0 : total / count;
 }
 
+/**
+ * Facteur de repos moyen des mains.
+ * @param state État du grimpeur
+ * @param block Définition du bloc
+ * @returns Moyenne restFactor sur les mains en prise, 0 si aucune
+ */
 function handRest(state: ClimberState, block: BoulderDefinition): number {
   let total = 0;
   let count = 0;
@@ -357,6 +497,30 @@ function handRest(state: ClimberState, block: BoulderDefinition): number {
   return count === 0 ? 0 : total / count;
 }
 
+/**
+ * Pas de simulation physique principal (appelé chaque frame).
+ * Met à jour : énergie, slipProgress, slipRisk, zipWindow, stable, falling, fallSpeed.
+ * Remplit `frame` (objet scratch) avec les valeurs courantes pour l'HUD.
+ *
+ * Logique :
+ * - Si falling : chute libre (g=9.81), frame reflecte état de chute
+ * - Sinon : calcule supportDistance, grip, rest, resting
+ *   - resting : CoM bien dans hull + pas de mouvement + bon restFactor + énergie < 99.9
+ *   - strain : dépense de base + instabilité + dévers + mauvaise prise
+ *   - énergie : récupère si resting, sinon dépense strain*dt
+ *   - slipRisk : cible basée sur instabilité, grip, dévers, énergie faible, repos
+ *     réponse rapide (4.5) si risque élevé ou slip en cours, lente (1.4) sinon
+ *   - slipProgress : augmente si slipRisk > 0.5, diminue si bien supporté (>0.08)
+ *   - stable : supportDistance > 0.025 ET slipProgress < 0.3
+ *   - zipWindow : ouverte si 0 < slipProgress < 1, amplitude = f(slipProgress, énergie, grip)
+ *   - falling : déclenché si slipProgress >= 1
+ * - frame.event : 'fall' | 'slip' | 'rest' | 'none' pour feedback HUD
+ *
+ * @param state État du grimpeur (muté)
+ * @param block Définition du bloc
+ * @param deltaSeconds Temps écoulé depuis dernier frame (clampé à 50ms max)
+ * @param frame Objet PhysicsFrame pré-alloué (muté pour sortie)
+ */
 export function stepPhysics(
   state: ClimberState,
   block: BoulderDefinition,
