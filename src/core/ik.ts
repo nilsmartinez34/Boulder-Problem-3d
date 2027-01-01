@@ -1,5 +1,6 @@
-import type { Vec3 } from '../domain/types';
+import type { LimbId, Vec3 } from '../domain/types';
 import { clamp } from './math';
+import { applyJointConstraints } from './anatomy';
 
 export function solveTwoBoneIK(
   root: Vec3,
@@ -9,6 +10,7 @@ export function solveTwoBoneIK(
   bendHint: Vec3,
   outJoint: Vec3,
   outEnd: Vec3,
+  limbId?: LimbId,
 ): void {
   const dx = target.x - root.x;
   const dy = target.y - root.y;
@@ -49,4 +51,14 @@ export function solveTwoBoneIK(
   outJoint.x = middleX + px * height;
   outJoint.y = middleY + py * height;
   outJoint.z = middleZ + pz * height;
+
+  if (limbId) {
+    const constrained = applyJointConstraints(root, outJoint, outEnd, limbId, lowerLength);
+    outJoint.x = constrained.joint.x;
+    outJoint.y = constrained.joint.y;
+    outJoint.z = constrained.joint.z;
+    outEnd.x = constrained.end.x;
+    outEnd.y = constrained.end.y;
+    outEnd.z = constrained.end.z;
+  }
 }

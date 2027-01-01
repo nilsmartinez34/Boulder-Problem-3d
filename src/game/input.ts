@@ -5,6 +5,7 @@ import type { BoulderScene } from './scene';
 export interface InputCallbacks {
   onSelect: (selection: BodySelection) => void;
   onPlace: (limbId: LimbId, holdId: string) => void;
+  onRelease: (limbId: LimbId) => void;
   onWallDrop: (limbId: LimbId, point: Vec3, technique: 'flag' | 'smear') => void;
   onBodyDrop: (point: Vec3) => void;
   onFreeLimbMove: (limbId: LimbId, point: Vec3) => Vec3;
@@ -31,6 +32,8 @@ export class ClimbingInput {
   private startY = 0;
   private moved = false;
   private limbExplicitlySelected = false;
+  private lastClickTime = 0;
+  private lastClickedLimb: LimbId | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -78,6 +81,7 @@ export class ClimbingInput {
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (!this.enabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
     this.callbacks.onInteraction();
+    const now = performance.now();
     const picked = this.scene.pick(event.clientX, event.clientY);
     if (picked?.kind === 'torso') {
       this.selectedPart = 'torso';
@@ -86,6 +90,15 @@ export class ClimbingInput {
       return;
     }
     if (picked?.kind === 'limb') {
+      // Détecter le double-clic sur un membre
+      if (this.lastClickedLimb === picked.limbId && now - this.lastClickTime < 300) {
+        this.callbacks.onRelease(picked.limbId);
+        this.lastClickTime = 0;
+        this.lastClickedLimb = null;
+        return;
+      }
+      this.lastClickTime = now;
+      this.lastClickedLimb = picked.limbId;
       this.selectedLimb = picked.limbId;
       this.selectedPart = picked.limbId;
       this.limbExplicitlySelected = true;

@@ -11,9 +11,40 @@
       <div id="scene-container" aria-label="Mur d'escalade 3D"></div>
       <div id="vignette" class="vignette"></div>
 
+      <div id="home-screen" class="home-screen">
+        <div class="home-card">
+          <div class="home-brand"><span class="brand-mark">◆</span><div>BLOCK<span>PROBLEM 3D</span></div></div>
+          <h1>Choisissez votre mode</h1>
+          <p class="home-subtitle">Sélectionnez un mode de jeu et un bloc pour commencer</p>
+          <div class="home-modes">
+            <button class="home-mode-card" data-mode="free" type="button">
+              <span class="mode-icon">🌿</span>
+              <span class="mode-name">Libre</span>
+              <span class="mode-desc">Explorez à votre rythme, sans chrono</span>
+            </button>
+            <button class="home-mode-card" data-mode="competition" type="button">
+              <span class="mode-icon">⏱️</span>
+              <span class="mode-name">Compétition</span>
+              <span class="mode-desc">Chrono de 60 secondes, essayez de battre votre record</span>
+            </button>
+          </div>
+          <div class="home-blocks">
+            <label class="home-block-label">Bloc
+              <select id="home-block-select">
+                <option value="comp">Compétition</option>
+                <option value="psycho">Psicobloc</option>
+                <option value="spray">Spraywall coloré</option>
+              </select>
+            </label>
+          </div>
+          <button id="home-start" class="button accent home-start-btn" type="button">Commencer à grimper</button>
+        </div>
+      </div>
+
       <header class="topbar">
         <div class="brand"><span class="brand-mark">◆</span><div>BLOCK<span>PROBLEM 3D</span></div></div>
         <div class="top-actions">
+          <button id="home-button" class="button secondary" type="button">🏠 Accueil</button>
           <label class="select-label">Bloc
             <select id="block-style">
               <option value="comp">Compétition</option>

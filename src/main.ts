@@ -1,6 +1,6 @@
 import './styles.css';
 import { createDemoBlock } from './domain/block';
-import type { BodySelection, BoulderDefinition, ClimberState, ForceDirection, LimbId, TechniqueId, ValidationReport } from './domain/types';
+import type { BodySelection, BoulderDefinition, BlockStyle, ClimberState, ForceDirection, LimbId, TechniqueId, ValidationReport } from './domain/types';
 import {
   applyLimbForce,
   createClimberState,
@@ -9,6 +9,7 @@ import {
   moveClimberBody,
   moveLimbToPoint,
   placeLimb,
+  releaseLimb,
   rebuildSupportHull,
   stepPhysics,
 } from './core/physics';
@@ -45,6 +46,10 @@ let completed = false;
 let validationPending = false;
 let validationReport: ValidationReport | null = null;
 let lastTime = performance.now();
+let homeVisible = true;
+let selectedHomeMode: 'free' | 'competition' = 'free';
+let blockOrder: BlockStyle[] = ['comp', 'psycho', 'spray'];
+let currentBlockIndex = 0;
 
 const audio = new GameAudio();
 const scene = new BoulderScene(container, block);
@@ -117,6 +122,11 @@ input = new ClimbingInput(scene.renderer.domElement, scene, {
       scene.refreshHoldColors();
       checkTop();
     }
+  },
+  onRelease: (limbId) => {
+    const result = releaseLimb(state, block, limbId);
+    hud.toast(result.message);
+    if (result.ok) scene.refreshHoldColors();
   },
   onWallDrop: (limbId, point, technique) => {
     const result = moveLimbToPoint(state, block, limbId, point, technique);
@@ -243,6 +253,36 @@ function checkTop(): void {
     syncBestTime();
   }
   hud.toast(block.mode === 'competition' ? `Top validé en ${elapsed.toFixed(1)} s !` : 'Top validé — belle lecture !');
+  // Passer au bloc suivant après un court délai
+  setTimeout(() => {
+    if (homeVisible) return;
+    currentBlockIndex = (currentBlockIndex + 1) % blockOrder.length;
+    const nextStyle = blockOrder[currentBlockIndex];
+    block = createDemoBlock(nextStyle);
+    block.mode = selectedHomeMode;
+    attempt = 1;
+    climbingState = null;
+    resetState();
+    scene.setBlock(block, true);
+    scene.setPhysicsMode(physicsMode, state);
+    hud.syncBlock(block);
+    syncBestTime();
+    routeSetter?.refresh();
+    validateCurrent();
+    hud.toast(`Bloc suivant : ${block.name}`);
+  }, 2000);
+}
+
+function showHome(): void {
+  homeVisible = true;
+  byId<HTMLDivElement>('home-screen').classList.remove('hidden');
+  input.setEnabled(false);
+}
+
+function hideHome(): void {
+  homeVisible = false;
+  byId<HTMLDivElement>('home-screen').classList.add('hidden');
+  input.setEnabled(true);
 }
 
 function handleTechnique(technique: TechniqueId): void {
@@ -348,4 +388,46 @@ hud.syncBlock(block);
 syncBestTime();
 updateInputMode();
 validateCurrent();
+
+// Gestion du home screen
+const homeModeCards = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-mode]'));
+const homeBlockSelect = byId<HTMLSelectElement>('home-block-select');
+const homeStartBtn = byId<HTMLButtonElement>('home-start');
+const homeButton = byId<HTMLButtonElement>('home-button');
+
+homeModeCards.forEach((card) => {
+  card.addEventListener('click', () => {
+    homeModeCards.forEach((c) => c.classList.remove('selected'));
+    card.classList.add('selected');
+    selectedHomeMode = card.dataset.mode as 'free' | 'competition';
+  });
+});
+
+homeStartBtn.addEventListener('click', () => {
+  const style = homeBlockSelect.value as BlockStyle;
+  block = createDemoBlock(style);
+  block.mode = selectedHomeMode;
+  currentBlockIndex = blockOrder.indexOf(style);
+  attempt = 1;
+  climbingState = null;
+  resetState();
+  scene.setBlock(block, true);
+  scene.setPhysicsMode(physicsMode, state);
+  hud.syncBlock(block);
+  syncBestTime();
+  routeSetter?.refresh();
+  validateCurrent();
+  hideHome();
+  hud.toast(`Mode ${selectedHomeMode === 'free' ? 'Libre' : 'Compétition'} — ${block.name}`);
+});
+
+homeButton.addEventListener('click', () => {
+  showHome();
+});
+
+// Sélectionner le mode free par défaut au lancement
+homeModeCards.find((c) => c.dataset.mode === 'free')?.classList.add('selected');
+
+// Afficher le home screen au lancement
+showHome();
 requestAnimationFrame(animate);
