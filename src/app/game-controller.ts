@@ -74,7 +74,7 @@ export class GameController {
   private validationReport: ValidationReport | null = null;
   private lastTime = performance.now();
   private homeVisible = true;
-  private selectedHomeMode: 'free' | 'competition' = 'free';
+  private selectedHomeMode: 'free' | 'competition' | 'training' = 'free';
   private readonly blockOrder: BlockStyle[] = ['comp', 'psycho', 'spray'];
   private currentBlockIndex = 0;
 
@@ -575,7 +575,9 @@ export class GameController {
         if (!block) return;
       
         this.block = block;
-        this.block.mode = this.selectedHomeMode === 'training' ? 'free' : this.selectedHomeMode;
+        // selectedHomeMode can be 'training' which maps to 'free' mode
+        const mode: 'free' | 'competition' = this.selectedHomeMode === 'training' ? 'free' : this.selectedHomeMode;
+        this.block.mode = mode;
       this.attempt = 1;
       this.climbingState = null;
       this.resetState();

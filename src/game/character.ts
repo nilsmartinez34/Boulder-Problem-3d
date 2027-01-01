@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { solveTwoBoneIK } from '../core/ik';
-import type { BodySelection, ClimberState, LimbId, Vec3 } from '../domain/types';
+import type { BodySelection, ClimberState, Vec3 } from '../domain/types';
 import { vec3, lerp, clamp } from '../core/math';
 
 /**
