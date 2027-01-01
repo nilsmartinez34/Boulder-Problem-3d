@@ -2,89 +2,120 @@
 
 ## Vision
 
-Un prototype de jeu de bloc 3D dans le navigateur, avec une lecture du mur avant l’effort, quatre membres pilotables au pointeur, une physique de stabilité lisible, un route setter validé et un rendu PBR enrichi par textures procédurales et SSAO. Le domaine de jeu est indépendant de Three.js afin de pouvoir le tester et le faire valider dans un Web Worker.
+Un prototype de jeu de bloc 3D photoréaliste dans le navigateur, avec une lecture du mur avant l’effort, quatre membres pilotables au pointeur via input fluide 120Hz, un grimpeur articulé 60 os (IK spring-damper), une physique de stabilité lisible (énergie/zip/glissade), un route setter validé en worker, et un rendu photoréaliste HDRI/IBL avec post-traitement avancé (SSR, SSAO, Volumetric, Bloom, Chromatic Aberration, DOF, Film Grain). Le domaine de jeu est indépendant de Three.js pour testabilité en Web Worker.
 
 ## Repère et unités
 
-- Unités métier : mètres, secondes et unités de force simulées de manière arbitraire.
-- Le mur est dans le plan **XY**, à `z = 0` ; `z` positif sort du mur.
-- `y` est vertical. Les rotations des prises sont des angles d’Euler en radians.
-- La matrice 4x4 d’une prise est composée en **T * R * S**, en ordre column-major pour Three.js. `depthMm` décrit l’encastrement/profondeur physique et ne remplace pas l’échelle.
+- Unités métier : mètres, secondes, unités de force arbitraires.
+- Mur dans plan **XY** (`z = 0`), `z` positif sort du mur, `y` vertical.
+- Rotations prises : angles d’Euler (radians).
+- Matrice 4x4 prise : **T * R * S** column-major (Three.js). `depthMm` = profondeur physique (mm), distincte de l’échelle.
 
 ## Modules
 
 | Module | Responsabilité |
 | --- | --- |
-| `src/main.ts` | Orchestration de l’application, modes, boucle `requestAnimationFrame` et worker de validation. |
-| `src/domain/types.ts` | Contrats du bloc, des prises, des volumes, de l’état du grimpeur et des rapports. |
-| `src/domain/block.ts` | Blocs de démonstration comp, psicobloc et spraywall, fabriques de prises. |
-| `src/domain/matrix.ts` | Composition TRS en matrice 4x4 column-major. |
-| `src/core/math.ts` | Vecteurs, polygone d’appuis, distance signée au CoM et utilitaires. |
-| `src/core/physics.ts` | Énergie, repos, risque de glissade, hystérésis, fenêtre zip et placement. |
-| `src/core/freePose.ts` | Posture libre en l’air, portée anatomique des membres et déplacement du buste avec ses membres. |
-| `src/core/techniques.ts` | Drapeau, adhérence, rotation de bassin, drop-knee et match. |
-| `src/core/ik.ts` | IK deux os pour les quatre membres. |
-| `src/core/validator.ts` | Départ, top, graphe de connectivité, paramètres et estimation de faisabilité. |
-| `src/game/scene.ts` | Renderer PBR, post-traitement SSAO, mur, prises instanciées, volumes, éclairage et lecture. |
-| `src/game/proceduralTextures.ts` | Génération des maps de couleur, normale et rugosité à partir de bruit procédural. |
-| `src/game/rig.ts` | Silhouette capsule du grimpeur, zones de buste pickables et solveur IK visuel. |
-| `src/game/input.ts` | Raycast, picking, drag tactile/souris des membres et du buste, orbite caméra et posture libre. |
-| `src/game/hud.ts` | Énergie, zip, techniques, modes, route setter et rapports. |
-| `src/game/routeSetter.ts` | Éditeur des prises/volumes, import/export et affichage de validation. |
-| `src/game/storage.ts` | Bloc local, checkpoint, meilleurs temps et validation structurelle du JSON. |
-| `src/game/audio.ts` | Sons Web Audio pour glissade, réussite et chute. |
-| `src/game/palette.ts` | Couleurs des familles de prises et palette du spraywall. |
-| `src/workers/validation.worker.ts` | Validation hors thread principal. |
-| `src/styles.css`, `index.html` | Interface, HUD, panneau de route setter et canvas. |
+| `src/main.ts` | Point d’entrée : instancie `GameController`, lance boucle `requestAnimationFrame`, nettoyage `beforeunload`. |
+| `src/app/game-controller.ts` | Orchestrateur principal : état session (bloc, grimpeur, essai, chrono, modes), boucle animation 120Hz fixe + interpolation, binding home screen (mode/difficulté/bloc), toggles (physics/read/route), checkTop, reset, dispose. |
+| `src/app/validation-controller.ts` | Encapsule Web Worker validation : envoi bloc, réception rapport, état pending, terminaison. |
+| `src/domain/types.ts` | Contrats purs TS : `Vec3`, `LimbId`, `BodySelection`, `BlockStyle`, `GameMode`, `HoldType`, `HoldDefinition`, `VolumeDefinition`, `WallDefinition`, `BoulderDefinition`, `ClimberState`, `PhysicsFrame`, `TechniqueId`, `ForceDirection`, `ActionResult`, `ValidationReport`. |
+| `src/domain/block.ts` | Blocs progressifs (5 niveaux × 3 styles = 15 blocs), génération procédurale déterministe par seed, `createDemoBlock`, `createProgressiveBlock`, `getAllProgressiveBlocks`, `getDifficultyConfig`. |
+| `src/domain/matrix.ts` | `composeTRS` : TRS → Matrix4Array column-major (quaternion → matrice). |
+| `src/core/math.ts` | Utilitaires vectoriels purs : `vec3`, `lerp`, `clamp`, `convexHull`, `pointInPolygon`, `signedSupportDistance`, `reachRatio`, `distanceVec3`, `lengthVec3`, `normalizeVec3`, `scaleVec3`, `dotVec3`, `addVec3`, `subVec3`, `copyVec3`. |
+| `src/core/physics.ts` | Moteur gameplay : `createClimberState`, `placeLimb`, `releaseLimb`, `moveLimbToPoint`, `moveClimberBody`, `applyLimbForce`, `applyTechnique`, `stepPhysics` (énergie, slipRisk, zipWindow, fall), `rebuildSupportHull`, `limbRoot`, `limbReach`, `isTopCompleted`. |
+| `src/core/freePose.ts` | Mode Test Physique : `createFreePoseState`, `moveFreeLimb`, `moveFreeBody` (pas d’énergie/glissade/chute). |
+| `src/core/techniques.ts` | `applyTechnique` : flag, smear, dropKnee, hipRotation, match (modifient CoM, slipRisk, énergie). |
+| `src/core/ik.ts` | `solveTwoBoneIK` : analytique 2 os (loi des cosinus), hint pliage, contraintes articulaires optionnelles. |
+| `src/core/validator.ts` | `validateBlock` (worker) : départ (4 appuis distincts), top, stabilité départ, connectivité graphe (BFS portée), prises isolées, maxReachRatio, énergie estimée, hors mur, paramètres invalides → `ValidationReport` (score 0-100). |
+| `src/game/scene.ts` | `BoulderScene` : renderer WebGL2 (AA, PCFSoftShadowMap, ACESFilmicToneMapping, sRGB, DPR≤2), HDRI/IBL (PMREMGenerator + Poly Haven HDRI), SSRPass, SSAOPass, VolumetricLightPass, UnrealBloomPass, ChromaticAberrationPass, DOFPass, FilmGrainPass, VignettePass, OutputPass. Mur/trous/rails/sol/instancedMesh prises/bases/volumes/marqueurs/directions, rig, marqueurs drag/CoM, splash psicobloc, resize, dispose. |
+| `src/game/proceduralTextures.ts` | FBM + value noise → `ProceduralTextureSet` (map/normalMap/roughnessMap, DataTexture, RepeatWrapping 4×4). `createProceduralTextureSet`, `createHoldTextureSet`, `createWallTextureSet`. |
+| `src/game/character.ts` | `RealisticCharacter` (skinned mesh 60 os) : squelette 60 os (mains 15 phalanges, pieds, colonne, tête), `MeshPhysicalMaterial` (transmission, clearcoat, sheen), `SmoothIKSolver` (spring-damper 120Hz, FABRIK-like, limites articulaires), pickables invisibles, `update(state, dt, alpha)` interpolation. |
+| `src/game/smoothInput.ts` | `SmoothClimbingInput` : spring-damper 120Hz sur drag (membres/buste), prédiction pointeur (historique 8 frames), réconciliation, double-clic relâchement, `tick(dt)` pour avancer springs. |
+| `src/game/input.ts` | `ClimbingInput` (legacy, conservé pour compat) : pointer events, pick/hold/wall/body/free point, drag state. |
+| `src/game/hud.ts` | `Hud` : barres énergie/glissade/zip, sélection membre/torse, techniques, effort, stats session, toast, overlay chute, mode badges, version badge. |
+| `src/game/routeSetter.ts` | `RouteSetterController` : UI édition (liste, éditeur prise/volume, rapport validation), add/delete hold/volume, import/export/save/validate, callbacks vers GameController. |
+| `src/game/storage.ts` | `localStorage` v2 : `saveBlockLocal`, `loadBlockLocal`, `saveCheckpoint` (avec blockId), `loadCheckpoint`, `exportBlock`, `readBlockFile`, `saveBestTime` (competition only), `bestTime`. Versioning enveloppe `{storageVersion, payload}`. |
+| `src/game/audio.ts` | `GameAudio` : Web Audio API (oscillateur + gain enveloppe), `slip` (180Hz), `success` (520→780Hz), `fall` (90Hz), `unlock()` sur interaction. |
+| `src/game/palette.ts` | `holdColors` par type, `sprayColors` (8 couleurs), `holdColorHex(style, hold, index)`. |
+| `src/game/environment.ts` | `setupHDRIEnvironment` (Poly Haven HDRI → PMREM), `createClimbingGymEnvironment` (tatami, murs périphériques, poutres, spots, crashpads, seaux, bancs, public, néons). |
+| `src/game/postProcess.ts` | `PostProcessPipeline` : composer complet (Render→SSR→SSAO→Volumetric→Bloom→ChromaticAberration→Vignette→FilmGrain→DOF→Output), presets (Performance/Balanced/Cinematic/Ultra), contrôle dynamique (chromaticAberration/slipRisk, vignette/slipRisk, bloom, focusDistance). |
+| `src/workers/validation.worker.ts` | Worker ES module : `postMessage(block)` → `validateBlock` → `postMessage(ValidationReport)`. |
+| `src/styles.css`, `index.html` | UI complète : home screen (mode/difficulté/bloc carousel), settings modal (5 onglets), topbar, HUD dock, read panel, route panel, version badge+modal, toast, fall overlay, help bar. |
 
-## Boucle de jeu
+## Boucle de jeu (120Hz fixe + interpolation)
 
-1. Le pointeur sélectionne un membre, une prise ou le buste par raycast.
-2. Le drag projette le pointeur sur le mur, une prise candidate ou le plan du CoM pour le buste.
-3. Au relâchement, la portée anatomique, le coût d’énergie et le type de prise sont vérifiés.
-4. Les boutons Tirer/Pousser appliquent un effort directionnel avec le membre sélectionné.
-5. `stepPhysics` met à jour le CoM, l’énergie et le risque de glissade avec hystérésis.
-6. Si le CoM quitte l’enveloppe des appuis, la fenêtre zip s’ouvre. Une technique ou un nouveau placement peut la refermer.
-7. À `slipProgress >= 1`, le grimpeur entre en chute ; en psicobloc, l’écran indique le plouf.
+1. `requestAnimationFrame` → delta clampé [0, 50ms] → accumulateur 120Hz (8.33ms).
+2. Si playing (pas read/route) et pas physicsMode :
+   - Incrément `elapsed` (compétition)
+   - `stepPhysics(state, block, dt, frame)` → énergie, slipRisk, zipWindow, fall
+   - Events : `slip` (audio toast), `fall` (audio splash overlay), timeout 60s (compétition)
+3. `scene.update(state, frame, dt)` → rig.update (IK 120Hz + interpolation alpha), camera follow (physics), splash particles.
+4. `scene.render()` → composer.render().
+5. `hud.update(frame, block, selectedPart, attempt, elapsed)`.
 
-La boucle de rendu réutilise les objets scratch du solveur et ne crée pas de tableau dans `requestAnimationFrame`. Les allocations de validation et d’édition sont hors de cette boucle.
+Allocations zéro dans la boucle (objets scratch `PhysicsFrame`, `Vec3` réutilisés). Validation/édition hors boucle.
 
-## Rendu
+## Rendu photoréaliste
 
-`BoulderScene` configure le renderer WebGL2, les ombres douces PCF, le tonemapping ACES, la sortie sRGB et le DPR plafonné à 2. Un environnement `RoomEnvironment` préfiltré fournit l’éclairage PBR sans ressource externe. Les textures procédurales sont régénérées à chaque changement de bloc et libérées lors du remplacement ou de la destruction de la scène. Le pipeline `EffectComposer` enchaîne `RenderPass`, `SSAOPass` et `OutputPass`.
+- **Renderer** : WebGL2, AA, PCFSoftShadowMap 2048² (key light), ACESFilmicToneMapping (exposure 1.16), sRGB, DPR ≤ 2.
+- **HDRI/IBL** : Poly Haven (climbing_gym, warehouse, studio, outdoor, nightclub) → PMREMGenerator → `scene.environment` + `scene.background`.
+- **SSR** : `SSRPass` (temporal, selects réflexifs, maxDistance/thickness/opacity).
+- **SSAO** : `SSAOPass` (kernelRadius 8-16, min/max distance).
+- **Volumetric** : `VolumetricLightPass` (key light, density/weight/decay).
+- **Bloom** : `UnrealBloomPass` (strength/radius/threshold).
+- **Chromatic Aberration** : `ShaderPass` dynamique (offset selon `slipRisk`).
+- **DOF** : `ShaderPass` bokeh hexagonal (focusDistance/focusRange/aperture).
+- **Film Grain** : `ShaderPass` animé (time uniform).
+- **Vignette** : `ShaderPass` dynamique (intensity selon `slipRisk`).
+- **OutputPass** : tonemapping final.
+- **Presets** : Performance / Balanced / Cinematic / Ultra (auto ou manuel).
+- **Personnage** : `SkinnedMesh` 60 os, `MeshPhysicalMaterial` (transmission 0.02, thickness 0.04, clearcoat 0.1, sheen), IK spring-damper 120Hz.
+- **Environnement** : Salle complète (tatami, murs périphériques, poutres IPN, spots, crashpads, seaux magnésie, bancs, public low-poly, néons), HDRI background.
 
-Voir [`RENDERING.md`](./RENDERING.md) pour les paramètres et les limites.
+## Blocs progressifs (5 niveaux × 3 styles)
 
-## Modes
+| Niveau | Grade | Hauteur | Dévers | Prises | Types | Repos | Volumes |
+|--------|-------|---------|--------|--------|-------|-------|---------|
+| 1 Initiation | 4C | 4m | 0.10 | 12 | bac, plat, volume | 40% | - |
+| 2 Débutant | 5A | 4.5m | 0.15 | 16 | + reglette | 30% | - |
+| 3 Intermédiaire | 5C | 5m | 0.25 | 20 | + arquée, bidoigt, inversée | 20% | dièdre |
+| 4 Avancé | 6B | 5.5m | 0.35 | 24 | + compression | 15% | dièdre + arête |
+| 5 Expert | 7A | 6m | 0.45 | 28 | micro-prises | 10% | dièdre + arête |
 
-- **Grimpe** : physique d’escalade complète ; la caméra orbite en glissant une zone vide, sans interférer avec le drag d’un membre ou du buste.
-- **Test physique** : mur, prises et marqueurs masqués ; le bonhomme reste en l’air. Les membres sont limités à leur portée anatomique et le buste déplace toute la posture, sans énergie, glissade ou chute.
-- **Libre** : essais illimités, lecture libre et checkpoint local.
-- **Compétition** : chrono de 60 secondes, essais et meilleur temps local.
-- **Comp / psicobloc / spray** : trois géométries de démonstration avec des densités de prises, des palettes et des objectifs différents.
+Génération procédurale déterministe par seed (reproductible). Carrousel accueil : 3 styles × 5 niveaux = 15 blocs.
 
-La sélection d’un membre ou du buste applique un emissif aux parties correspondantes du rig. En mode test, le glisser utilise un plan orienté selon la caméra et applique le delta du pointeur pour éviter les sauts de posture.
+## Modes de jeu
+
+| Mode | Description | Physique | Chrono | Checkpoint |
+|------|-------------|----------|--------|------------|
+| **Libre** | Exploration, checkpoints | Complète | Non | Oui |
+| **Compétition** | Chrono 60s, meilleur temps | Complète | 60s | Non |
+| **Entraînement** | Physique seule, sans énergie/chute | Test (freePose) | Non | Non |
+| **Lecture** | Orbite, zoom, vecteurs traction | Aucune | Non | Non |
 
 ## Route setter
 
-Le route setter permet d’ajouter/supprimer des prises et des volumes, d’éditer position, rotation, échelle, profondeur, qualité, friction, repos, vecteur de traction et tags. Le JSON est sauvegardé dans `localStorage`, exportable et importable. La validation utilise le worker et bloque le jeu si le départ, le top ou la connectivité est invalide.
+UI : liste sélectionnable, éditeur prise (type, label, TRS, physique, tags), éditeur volume (kind, TRS), rapport validation, boutons add/delete/save/export/import/validate. Callbacks vers `GameController` : `getBlock`, `onChange`, `onReplace`, `onValidate`, `onMessage`, `onClose`.
 
-## Persistance locale
+## Persistance locale (v2)
 
-`src/game/storage.ts` utilise trois clés `localStorage` :
+`localStorage` avec enveloppe versionnée `{storageVersion: 2, payload}` :
+- `boulder-problem:block` : bloc courant (format brut, rétrocompat)
+- `boulder-problem:checkpoint` : `{state, blockId}` (rejet si blockId mismatch)
+- `boulder-problem:best-times` : `{blockId: seconds}` (competition only)
 
-- `boulder-problem:block` pour le dernier bloc sauvegardé ;
-- `boulder-problem:checkpoint` pour l’état du grimpeur ;
-- `boulder-problem:best-times` pour les meilleurs temps de compétition.
-
-L’import JSON est validé structurellement avant remplacement du bloc courant.
+Import JSON : validation structurelle stricte (`isBoulderDefinition`) avant remplacement.
 
 ## Vérifications
 
-- Vitest couvre le domaine, les quatre membres et le buste, les mobilités libres, l’IK, les techniques, la physique de grimpe, le validateur, la palette et le rig Three.js (transformations et sélections visuelles).
-- Playwright vérifie que le canvas Three.js du spraywall est visible, initialisé et sans erreur console.
-- La CI exécute typecheck, tests, build et test navigateur ; Pages déploie le build de production.
+- **Vitest** : `test` (tous), `test:physics` (core/freePose/climber), `test:graphics` (palette/instancing/rig), `test:browser` (Playwright canvas/spraywall).
+- **CI** : `typecheck` → `test` → `build` → `test:browser` (GitHub Actions).
+- **Deploy Pages** : build production → GitHub Pages (push sur `main`).
 
-## Limites assumées du prototype
+## Launcher natif (Windows)
 
-La physique est un modèle de gameplay lisible, pas un solveur articulaire ou de contact temps réel certifié. Le ragdoll est représenté par une chute contrôlée. Le rendu ne comprend pas encore de ciel HDRI, de réflexions planaires, de lumière volumétrique ou de translucidité avancée.
+`launcher/build.bat` → `BlockProblem3D.exe` (PS2EXE, nécessite .NET 6.0+ SDK). Lance Vite, health check HTTP, ouvre navigateur, gère Ctrl+C (tue Vite + enfants). Voir `launcher/README.md`.
+
+## Limites du prototype
+
+Physique : modèle gameplay lisible (pas solveur contacts certifié). Chute contrôlée (pas ragdoll). Particules/usure/classement : bases extensibles. Rendu : pas de réflexions planaires, pas de translucidité avancée. Cible WebGL2 moderne, DPR ≤ 2.

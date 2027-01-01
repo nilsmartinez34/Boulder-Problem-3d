@@ -1,4 +1,4 @@
-# Rendu 3D
+# Rendu 3D photoréaliste
 
 ## Renderer
 
@@ -8,62 +8,99 @@
 - `ACESFilmicToneMapping` avec exposition `1.16` ;
 - sortie `SRGBColorSpace` ;
 - DPR plafonné à `2` ;
-- ombres douces `PCFSoftShadowMap`.
+- ombres douces `PCFSoftShadowMap` (2048², key light).
 
-La scène utilise un fond coloré, un `FogExp2` discret, une `HemisphereLight`, une lumière directionnelle key avec ombre `2048 x 2048`, une lumière rim et une lumière de remplissage. Un `RoomEnvironment` préfiltré avec `PMREMGenerator` fournit un environnement PBR local, sans HDRI externe. La caméra est une `PerspectiveCamera` pilotée par `OrbitControls` en mode Grimpe, Lecture et Test physique ; le cadrage initial conserve le grimpeur et le mur visibles, puis recentre le bonhomme seul en mode test.
+La scène utilise un fond HDRI (Poly Haven), `FogExp2` discret, `HemisphereLight`, lumière directionnelle key (ombre PCF 2048², frustum serré), lumière rim, lumière fill. HDRI (Poly Haven : climbing_gym, warehouse, studio, outdoor, nightclub) → `PMREMGenerator` → `scene.environment` + `scene.background` (IBL complet). Caméra `PerspectiveCamera` + `OrbitControls` (damping, min/max distance, max polar angle) en modes Grimpe/Lecture/Test Physique ; cadrage initial mur+grimpeur, recentrage bonhomme seul en mode test.
 
-## Matériaux PBR
+## Matériaux PBR photoréalistes
 
-Le mur et le sol utilisent `MeshStandardMaterial`. Les prises utilisent `MeshPhysicalMaterial` avec un clearcoat discret, des normal maps et une couleur par instance. Leur géométrie et leurs échelles varient selon la famille (`bac`, `reglette`, `plat`, etc.), tout en respectant la matrice TRS du route setter. Les prises et leurs bases sont dessinées avec `InstancedMesh`.
-
-Le mur ajoute des joints de panneaux, des rails latéraux et des trous avec inserts métalliques discrets, également instanciés. Le grimpeur utilise des capsules pour le torse et les segments, des ellipsoïdes pour le bassin, la poitrine et la tête, ainsi que des mains et chaussures distinctes. Chaque partie pickable a son propre matériau afin que la sélection d’un membre ou du buste produise un surlignage emissif localisé.
+- **Mur/Sol** : `MeshStandardMaterial` + textures procédurales (couleur/normal/roughness), `RepeatWrapping` 4×4.
+- **Prises** : `MeshPhysicalMaterial` + clearcoat (0.22), clearcoatRoughness (0.58), normalMap, roughnessMap, couleur par instance (`InstancedMesh.setColorAt`). Géométries variables par famille (bac, reglette, arquée, bidoigt, inversée, plat, volume, compression) via `holdShapeScale`.
+- **Volumes** : `MeshStandardMaterial` semi-transparent (opacity 0.28, DoubleSide) + arêtes.
+- **Grimpeur** : `SkinnedMesh` 60 os, `MeshPhysicalMaterial` (transmission 0.02, thickness 0.04, clearcoat 0.1, clearcoatRoughness 0.3, sheen 0.3, sheenColor, sheenRoughness). Squelette 60 os (mains 15 phalanges, pieds, colonne, tête), `MeshPhysicalMaterial` peau (transmission 0.02, thickness 0.04, clearcoat 0.1, clearcoatRoughness 0.3) / chemise (sheen 0.3) / pantalon (sheen 0.2).
+- **InstancedMesh** : prises, bases, trous, inserts, volumes → performance.
 
 ## Textures procédurales
 
-`src/game/proceduralTextures.ts` génère trois `DataTexture` à partir d’une fonction de bruit :
+`src/game/proceduralTextures.ts` : FBM (5 octaves) + value noise (smoothstep) → `ProceduralTextureSet` (map/normalMap/roughnessMap, `DataTexture`, `RepeatWrapping` 4×4).
 
-1. **Map de couleur** : variation claire/obscure issue du champ de hauteur.
-2. **Normal map** : dérivée finie du champ de hauteur, convertie en normale tangent-space.
-3. **Roughness map** : rugosité variable autour d’une valeur de base.
+- `createProceduralTextureSet(size, seed, baseRoughness, bumpScale)` : map couleur (variation hauteur), normal map (différences finies + bumpScale), roughness map (baseRoughness modulée par hauteur).
+- `createHoldTextureSet(seed=123)` : 128×128, baseRoughness 0.56, bumpScale 1.8.
+- `createWallTextureSet(style)` : 256×256, seed/style (comp=126, psycho=84, spray=42), roughness (psycho=0.25, autres=0.82), bumpScale 2.5.
+- Textures régénérées à `setBlock`, libérées à `dispose()`.
 
-Le bruit combine plusieurs octaves de value noise avec interpolation smoothstep. Les textures sont enveloppées en `RepeatWrapping` avec une répétition `4 x 4`.
+## Pipeline post-traitement complet
 
-- Mur et sol : textures `256 x 256`, graine dépendant du style `comp`, `psycho` ou `spray`.
-- Prises : textures `128 x 128`, rugosité de base `0.56`.
-- Les textures sont recréées dans `setBlock` et libérées lors du remplacement du bloc ou de `dispose()`.
+`src/game/postProcess.ts` → `PostProcessPipeline` : `EffectComposer` chaîne ordonnée :
 
-## Post-traitement SSAO
+1. **RenderPass** : rendu scène + caméra.
+2. **SSRPass** : Screen Space Reflections (temporal, selects réflexifs, maxDistance/thickness/opacity, resolutionScale selon preset).
+3. **SSAOPass** : kernelRadius 8-16, minDistance 0.001, maxDistance 0.1-0.5, ambientOnly=false.
+4. **VolumetricLightPass** : key light, density/weight/decay, résolution selon preset.
+5. **UnrealBloomPass** : strength/radius/threshold, résolution canvas.
+6. **ChromaticAberrationPass** : `ShaderPass` dynamique (offset selon `slipRisk`, radial optionnel).
+7. **VignettePass** : `ShaderPass` dynamique (intensity/smoothness/color selon `slipRisk`).
+8. **FilmGrainPass** : `ShaderPass` animé (time uniform, intensity, grayscale option).
+9. **DepthOfFieldPass** : `ShaderPass` bokeh hexagonal (focusDistance/focusRange/bokehScale/aperture).
+10. **OutputPass** : tonemapping final ACES/sRGB.
 
-Le pipeline utilise `EffectComposer` dans cet ordre :
+**Presets qualité** (auto ou manuel) :
+- **Performance** : SSR/SSAO/Volumetric/Bloom/Chromatic/DOF désactivés, vignette seule.
+- **Balanced** : SSR désactivé, autres activés, résolutions moyennes.
+- **Cinematic** : tous activés, résolutions hautes (SSAO 768, SSR 1.0, Volumetric 768).
+- **Ultra** : tous activés, résolutions max (SSAO 1024, SSR 1.0, Volumetric 768, DOF activé).
 
-1. `RenderPass` pour rendre la scène ;
-2. `SSAOPass` pour l’occlusion ambiante en espace écran ;
-3. `OutputPass` pour finaliser la sortie.
+**Contrôles dynamiques** (via `GameController` → `hud` → `postProcess`) :
+- `setChromaticAberration(enabled, intensity)` : activé si `slipRisk > 0.5`.
+- `setVignette(intensity)` : intensité selon `slipRisk`.
+- `setBloom(strength, radius, threshold)` : effets spéciaux.
+- `setFocusDistance(distance, range)` : DOF.
 
-Le SSAO est configuré avec une résolution de `512 x 512`, un rayon de kernel `8`, une distance minimale `0.005` et une distance maximale `0.1`. Le composer est redimensionné avec le canvas dans `resize()` et rendu dans `render()`.
+## Personnage (skinned mesh 60 os)
 
-## Particules et feedback
+`src/game/character.ts` : `RealisticCharacter` (SkinnedMesh 60 os).
+- Squelette : 60 os (racine, bassin, colonne 2, cou, tête, 2× clavicules, 2× bras 3 segments + 15 phalanges, 2× jambes 3 segments + orteils).
+- Matériaux : `MeshPhysicalMaterial` peau (transmission 0.02, thickness 0.04, clearcoat 0.1, clearcoatRoughness 0.3) / chemise (sheen 0.3, sheenColor) / pantalon (sheen 0.2).
+- `SmoothIKSolver` : spring-damper 120Hz (stiffness/damping/maxSpeed par membre), FABRIK-like forward/backward, limites articulaires (min/max rotation par os), relaxation pose repos (strength 1.5).
+- Pickables : boîtes invisibles sur os principaux (mains, pieds, bassin, colonne, tête) pour raycast sélection.
+- `update(state, dt, alpha)` : interpolation cibles IK (alpha), mise à jour os racine (bassin, épaules, hanches) depuis CoM + hipShift, solve IK 4 membres, relaxToRest, `skeleton.update()`.
 
-Le splash psicobloc est un `THREE.Points` avec vitesses et durée de vie. Il est mis à jour dans `update()` et libéré à la fin de son animation. Les marqueurs de drag, de CoM, de départ/top et les flèches de traction restent des objets légers au-dessus de la scène.
+## Pipeline complet (ordre)
+
+`EffectComposer` → `RenderPass` → `SSRPass` → `SSAOPass` → `VolumetricLightPass` → `UnrealBloomPass` → `ChromaticAberrationPass` → `VignettePass` → `FilmGrainPass` → `DepthOfFieldPass` → `OutputPass`.
+
+## Presets qualité
+
+| Preset | SSR | SSAO | Volumetric | Bloom | Chromatic | Vignette | FilmGrain | DOF | SSAO Res | SSR Scale |
+|--------|-----|------|------------|-------|-----------|----------|-----------|-----|----------|-----------|
+| Performance | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | - | - |
+| Balanced | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | 512 | 0.75 |
+| Cinematic | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 768 | 1.0 |
+| Ultra | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 1024 | 1.0 |
+
+## Personnage : IK spring-damper 120Hz
+
+`smoothInput.ts` → `SmoothClimbingInput` : spring-damper sur drag (stiffness 60-100, damping 8-14, maxSpeed 8-12), prediction pointeur (historique 8 frames, vélocité moyenne), réconciliation (alpha 5/sec), double-clic relâchement (250ms), `tick(dt)` avance springs.
+
+`character.ts` → `SmoothIKSolver` : spring-damper (stiffness 120-200, damping 12-20), FABRIK-like forward/backward reaching, clamp target distance (maxReach 0.98), limites articulaires (min/max Euler par os), relaxation pose repos (strength 1.5).
 
 ## Performance
 
-- `InstancedMesh` pour les prises, leurs bases, les trous et leurs inserts.
-- Géométries et matériaux partagés lorsque possible.
-- Ombres limitées au mur et au grimpeur.
-- Pas d’allocation de tableau dans la boucle de physique/rendu.
-- Validation et sérialisation hors du thread de rendu.
-- Textures procédurales générées uniquement au changement de bloc, pas à chaque frame.
-
-Le SSAO et la génération de textures ont un coût CPU/GPU : le prototype privilégie la lisibilité sur un WebGL2 moderne plutôt qu’un rendu photoréaliste temps réel.
+- `InstancedMesh` : prises, bases, trous, inserts, volumes.
+- Géométries/matériaux partagés.
+- Ombres : mur + grimpeur seulement (key light 2048²).
+- Boucle 120Hz fixe + interpolation alpha (accumulateur, max 5 sub-steps).
+- Zéro allocation boucle : objets scratch (`PhysicsFrame`, `Vec3`, `THREE.Vector3` réutilisés).
+- Validation/édition hors boucle (worker, édition UI).
+- Textures procédurales : régénération `setBlock` seulement.
+- `requestAnimationFrame` + accumulateur 120Hz (8.33ms) + interpolation alpha.
 
 ## Test du rendu
 
 ```bash
 npm run dev
 ```
-
-Sélectionner **Spraywall coloré**, puis glisser une zone vide pour orbiter, zoomer et inspecter les textures, les ombres et l’occlusion ambiante. **Test physique** isole le bonhomme pour inspecter les mobilités et le surlignage des parties sélectionnées.
+Sélectionner **Spraywall coloré** → orbiter/zoomer pour inspecter textures, ombres, SSR, SSAO, volumetric, bloom. **Test physique** (P) : bonhomme isolé, mobilités, surlignage.
 
 ```bash
 npm run test:graphics
@@ -71,6 +108,6 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-## Hors scope actuel
+## Hors scope
 
-Les éléments suivants ne sont pas implémentés dans ce prototype : ciel HDRI, réflexions planaires, lumière volumétrique, translucidité avancée et étalonnage couleur avancé. Ils peuvent faire l’objet d’une itération ultérieure.
+Réflexions planaires, translucidité avancée, étalonnage couleur avancé, skybox HDRI dynamique, path tracing temps réel.

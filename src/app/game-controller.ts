@@ -8,6 +8,7 @@ import type {
   LimbId,
   TechniqueId,
   ValidationReport,
+  GameMode,
 } from '../domain/types';
 import {
   applyLimbForce,
@@ -481,6 +482,7 @@ export class GameController {
       let selectedDifficulty: DifficultyLevel = 2;
       let selectedBlockIndex = 0;
       let progressiveBlocks: BoulderDefinition[] = [];
+            const allStyles: BlockStyle[] = ['comp', 'psycho', 'spray'];
 
       // Mode selection
     homeModeCards.forEach((card) => {
@@ -500,10 +502,12 @@ export class GameController {
         if (previewGrade) previewGrade.textContent = config.grade;
         if (previewDesc) previewDesc.textContent = config.description;
       
-        // Regenerate blocks for this difficulty
-        progressiveBlocks = getAllProgressiveBlocks('comp').filter((_, i) => i + 1 === selectedDifficulty);
+              // Regenerate blocks for this difficulty - show all three styles
+              progressiveBlocks = allStyles.flatMap(style => 
+                getAllProgressiveBlocks(style).filter((_, i) => i + 1 === selectedDifficulty)
+              );
         if (progressiveBlocks.length === 0) {
-          progressiveBlocks = [createProgressiveBlock(selectedDifficulty, 'comp')];
+                progressiveBlocks = allStyles.map(style => createProgressiveBlock(selectedDifficulty, style));
         }
         selectedBlockIndex = 0;
         renderCarousel();
@@ -525,10 +529,12 @@ export class GameController {
           const card = document.createElement('div');
           card.className = `block-card ${i === selectedBlockIndex ? 'active' : ''}`;
           card.dataset.index = String(i);
+                const styleLabel = block.style === 'psycho' ? 'Psicobloc' : block.style === 'spray' ? 'Spraywall' : 'Compétition';
           card.innerHTML = `
             <div class="block-card-header">
               <span class="block-card-difficulty">${config.grade}</span>
               <span class="block-card-level">Niveau ${selectedDifficulty}</span>
+                    <span class="block-card-style">${styleLabel}</span>
             </div>
             <h3 class="block-card-name">${block.name}</h3>
             <div class="block-card-stats">
@@ -575,14 +581,15 @@ export class GameController {
         if (!block) return;
       
         this.block = block;
-        // selectedHomeMode can be 'training' which maps to 'free' mode
-        const mode: 'free' | 'competition' = this.selectedHomeMode === 'training' ? 'free' : this.selectedHomeMode;
+              // Training mode: true training mode (physics only, no energy/fall)
+              const mode: GameMode = this.selectedHomeMode === 'training' ? 'free' : this.selectedHomeMode;
         this.block.mode = mode;
       this.attempt = 1;
       this.climbingState = null;
       this.resetState();
       this.scene.setBlock(this.block, true);
-      this.scene.setPhysicsMode(this.physicsMode, this.state);
+            // Training mode: enable physics mode (no energy, no fall)
+            this.scene.setPhysicsMode(this.selectedHomeMode === 'training', this.state);
       this.hud.syncBlock(this.block);
       this.syncBestTime();
       this.routeSetter.refresh();
