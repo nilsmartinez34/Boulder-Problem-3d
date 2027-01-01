@@ -6,6 +6,9 @@ Prototype de jeu d’escalade de bloc 3D pour le navigateur, construit avec **Th
 
 - Placement des quatre membres par pointeur, avec portée anatomique et coût d’énergie.
 - Drag-and-drop du buste pour déplacer le CoM sans dépasser la portée des appuis.
+- Mode **Test physique** : bonhomme seul en l’air, membres et buste manipulables en 3D avec limites anatomiques, sans énergie ni chute.
+- Caméra orbitale dans les modes grimpe et test, avec recentrage automatique sur le bonhomme en mode test.
+- Surlignage du membre ou du buste sélectionné.
 - Traction et poussée avec le membre sélectionné, modulées par la qualité de l’appui.
 - Techniques d’escalade : drapeau, adhérence, drop-knee, rotation de bassin et match.
 - Physics de gameplay lisible : enveloppe d’appuis, repos, glissade, fenêtre zip et chute contrôlée.
@@ -47,6 +50,10 @@ npm run test:browser
 - **Clic / tap + glisser le buste** : déplacer le CoM dans le plan du mur, avec une limite de portée et un coût d’énergie.
 - **Tirer / Pousser** : appliquer un effort avec le membre actif ; les boutons **Main G/D** et **Pied G/D** le choisissent.
 - Cliquer directement sur le rig sélectionne aussi un membre.
+- **Caméra** : glissez une zone vide pour orbiter, molette pour zoomer et clic droit pour panoramique, en mode grimpe comme en mode test.
+- **Test physique** : le bouton bascule sur un bonhomme seul ; glissez un membre ou le buste pour tester les mobilités, puis **Grimpe** pour retrouver votre essai.
+- **Mode libre** : le bouton **Libre** de la barre supérieure active directement ce mode, aussi sur mobile où le sélecteur est masqué.
+- **Sélection** : cliquez sur un membre ou sur **Buste** pour le surligner dans la scène.
 - **Lecture** : orbite, zoom et panoramique via `OrbitControls`, vecteurs de traction et repères départ/top.
 - **Drapeau / Adhérence** : avec un pied actif, appliquer la technique ou la choisir avant de déposer le pied sur le mur.
 - **Drop-knee / Bassin** : rapprocher le CoM du mur et modifier la posture.
@@ -92,10 +99,10 @@ Les clés de persistance locales sont `boulder-problem:block`, `boulder-problem:
 
 ## Vérifications
 
-Les tests Vitest couvrent les matrices, les distances signées aux appuis, l’IK deux os, l’énergie, le placement, la fenêtre zip/chute, le rig 3D, la palette et l’instancing des prises.
+Les tests Vitest couvrent les matrices, les distances signées aux appuis, l’IK deux os, les quatre membres et le buste, les mobilités libres avec portée anatomique, l’énergie, les placements, les techniques, la fenêtre zip/chute, le rig 3D, les sélections visuelles, la palette et l’instancing des prises.
 
-- `npm run test:physics` : tests du moteur gameplay et de la physique.
-- `npm run test:graphics` : palette, instancing des prises et rig Three.js.
+- `npm run test:physics` : bonhomme, mobilités, moteur gameplay et physique de grimpe.
+- `npm run test:graphics` : palette, instancing des prises, transformations et surlignage du rig Three.js.
 - `npm run test:browser` : smoke test Playwright du canvas WebGL et du spraywall.
 
 Le build de production compile aussi le worker de validation. La CI exécute le typecheck, les tests Vitest, le build et le test navigateur. Le workflow Pages déploie le site sur GitHub Pages à chaque push sur `main`.

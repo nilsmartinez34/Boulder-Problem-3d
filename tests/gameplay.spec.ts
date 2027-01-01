@@ -32,9 +32,34 @@ test('applies a push with the selected foot', async ({ page }) => {
   await expect(page.locator('#toast')).toHaveText('Poussée avec pied gauche.');
 });
 
+test('switches to an isolated free-pose mode and highlights the torso', async ({ page }) => {
+  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  const canvas = page.locator('#game-canvas');
+  await page.locator('#physics-mode').click();
+  await expect(canvas).toHaveAttribute('data-scene-mode', 'physics');
+  await expect(page.locator('#physics-help')).toBeVisible();
+  await expect(page.locator('#torso-select')).toBeVisible();
+  await page.locator('#torso-select').click();
+  await expect(canvas).toHaveAttribute('data-selected-part', 'torso');
+  await expect(page.locator('#torso-select')).toHaveClass(/selected/);
+  await page.locator('#physics-mode').click();
+  await expect(canvas).toHaveAttribute('data-scene-mode', 'climb');
+});
+
+test('activates free mode from the top bar', async ({ page }) => {
+  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await page.locator('#game-mode').selectOption('competition');
+  await expect(page.locator('#game-mode')).toHaveValue('competition');
+  await page.locator('#free-mode').click();
+  await expect(page.locator('#game-mode')).toHaveValue('free');
+  await expect(page.locator('#free-mode')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#toast')).toHaveText('Mode libre : lecture et checkpoints.');
+});
+
 test('hides and restores the command panel in portrait mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await expect(page.locator('#free-mode')).toBeVisible();
 
   const panel = page.locator('#hud-panel');
   const toggle = page.locator('#hud-toggle');

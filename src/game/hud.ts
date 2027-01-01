@@ -1,7 +1,9 @@
-import type { BoulderDefinition, BlockStyle, ForceDirection, GameMode, LimbId, PhysicsFrame, ValidationReport } from '../domain/types';
+import type { BodySelection, BoulderDefinition, BlockStyle, ForceDirection, GameMode, LimbId, PhysicsFrame, ValidationReport } from '../domain/types';
 
 export interface HudCallbacks {
   onLimbSelect: (limbId: LimbId) => void;
+  onTorsoSelect: () => void;
+  onPhysicsMode: () => void;
   onTechnique: (technique: 'flag' | 'smear' | 'dropKnee' | 'hipRotation' | 'match') => void;
   onForce: (force: ForceDirection) => void;
   onReadMode: () => void;
@@ -53,7 +55,12 @@ export class Hud {
   private readonly fallTitle = byId<HTMLSpanElement>('fall-title');
   private readonly fallMessage = byId<HTMLParagraphElement>('fall-message');
   private readonly readButton = byId<HTMLButtonElement>('read-mode');
+  private readonly physicsButton = byId<HTMLButtonElement>('physics-mode');
+  private readonly freeModeButton = byId<HTMLButtonElement>('free-mode');
   private readonly routeButton = byId<HTMLButtonElement>('route-setter-toggle');
+  private readonly torsoButton = byId<HTMLButtonElement>('torso-select');
+  private readonly physicsHelp = byId<HTMLDivElement>('physics-help');
+  private readonly helpInstructions = byId<HTMLSpanElement>('help-instructions');
   private readonly styleSelect = byId<HTMLSelectElement>('block-style');
   private readonly modeSelect = byId<HTMLSelectElement>('game-mode');
   private readonly bestTimeElement = byId<HTMLDivElement>('best-time');
@@ -61,6 +68,7 @@ export class Hud {
   private readonly techniqueButtons: HTMLButtonElement[];
   private readonly forceButtons: HTMLButtonElement[];
   private toastTimeout: number | undefined;
+  private physicsMode = false;
 
   constructor(callbacks: HudCallbacks) {
     this.panelToggle.addEventListener('click', () => {
@@ -72,6 +80,9 @@ export class Hud {
     this.limbButtons.forEach((button) => {
       button.addEventListener('click', () => callbacks.onLimbSelect(button.dataset.limb as LimbId));
     });
+    this.torsoButton.addEventListener('click', callbacks.onTorsoSelect);
+    this.physicsButton.addEventListener('click', callbacks.onPhysicsMode);
+    this.freeModeButton.addEventListener('click', () => callbacks.onModeChange('free'));
     this.techniqueButtons.forEach((button) => {
       button.addEventListener('click', () => callbacks.onTechnique(button.dataset.technique as 'flag' | 'smear' | 'dropKnee' | 'hipRotation' | 'match'));
     });
@@ -99,6 +110,8 @@ export class Hud {
   syncBlock(block: BoulderDefinition): void {
     this.styleSelect.value = block.style;
     this.modeSelect.value = block.mode;
+    this.freeModeButton.classList.toggle('accent', block.mode === 'free');
+    this.freeModeButton.setAttribute('aria-pressed', String(block.mode === 'free'));
     this.blockName.textContent = block.name;
     this.readTitle.textContent = block.name;
     this.readDescription.textContent = block.style === 'spray'
@@ -108,7 +121,7 @@ export class Hud {
         : 'Orbite et zoomez pour analyser les appuis. Les flèches indiquent la traction optimale.';
   }
 
-  update(frame: PhysicsFrame, block: BoulderDefinition, selectedLimb: LimbId, attempt: number, elapsed: number): void {
+  update(frame: PhysicsFrame, block: BoulderDefinition, selectedPart: BodySelection, attempt: number, elapsed: number): void {
     const energy = Math.round(frame.energy);
     const slip = Math.round(frame.slipProgress * 100);
     this.energyValue.textContent = String(energy);
@@ -127,8 +140,23 @@ export class Hud {
     this.attemptValue.textContent = String(attempt);
     this.timerValue.textContent = formatTime(elapsed);
     this.limbButtons.forEach((button) => {
-      button.classList.toggle('selected', button.dataset.limb === selectedLimb);
+      button.classList.toggle('selected', button.dataset.limb === selectedPart);
     });
+    this.torsoButton.classList.toggle('selected', selectedPart === 'torso');
+  }
+
+  setPhysicsMode(enabled: boolean): void {
+    if (this.physicsMode === enabled) return;
+    this.physicsMode = enabled;
+    this.panel.classList.toggle('physics-mode', enabled);
+    this.physicsButton.textContent = enabled ? '▶ Grimpe' : '⚙ Test physique';
+    this.physicsButton.classList.toggle('accent', enabled);
+    this.physicsHelp.classList.toggle('hidden', !enabled);
+    this.readButton.classList.toggle('hidden', enabled);
+    this.helpInstructions.textContent = enabled
+      ? 'Glissez un membre ou le buste pour poser le bonhomme · glissez le fond pour orbiter'
+      : 'Glissez un membre pour le placer · glissez le buste pour vous déplacer · glissez le fond pour orbiter';
+    this.setDragState(false);
   }
 
   setReadMode(enabled: boolean): void {
@@ -144,7 +172,9 @@ export class Hud {
   setDragState(active: boolean, limbId?: LimbId, body = false): void {
     if (active && body) this.dragState.textContent = 'Drag : buste — relâcher pour déplacer';
     else if (active && limbId) this.dragState.textContent = `Drag : ${limbLabels[limbId]}`;
-    else this.dragState.textContent = 'Sélectionnez un membre ou glissez le buste';
+    else this.dragState.textContent = this.physicsMode
+      ? 'Sélectionnez un membre ou le buste'
+      : 'Sélectionnez un membre ou glissez le buste';
   }
 
   setTechniqueActive(technique: 'flag' | 'smear'): void {

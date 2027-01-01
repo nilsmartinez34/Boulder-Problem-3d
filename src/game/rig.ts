@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { solveTwoBoneIK } from '../core/ik';
-import type { ClimberState, LimbId, Vec3 } from '../domain/types';
+import type { BodySelection, ClimberState, LimbId, Vec3 } from '../domain/types';
 import { vec3 } from '../core/math';
 
 interface LimbVisual {
@@ -60,6 +60,7 @@ export class ClimberRig {
   private readonly pelvisPosition = vec3();
   private readonly chestPosition = vec3();
   private readonly headPosition = vec3();
+  private selection: BodySelection = 'leftHand';
 
   constructor() {
     const skin = new THREE.MeshStandardMaterial({ color: 0xd99a78, roughness: 0.68 });
@@ -86,6 +87,7 @@ export class ClimberRig {
       mesh.receiveShadow = true;
     }
     for (const mesh of [this.torso, this.pelvis, this.chest]) {
+      mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
       mesh.userData.bodyPart = true;
       this.pickables.push(mesh);
     }
@@ -98,6 +100,7 @@ export class ClimberRig {
       const joint = new THREE.Mesh(sphereGeometry, material);
       const end = new THREE.Mesh(sphereGeometry, hand ? skin : shoe);
       for (const mesh of [upper, lower, joint, end]) {
+        mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.userData.limbId = id;
@@ -122,6 +125,19 @@ export class ClimberRig {
       leftFoot: makeLimb('leftFoot', false, -1),
       rightFoot: makeLimb('rightFoot', false, 1),
     };
+    this.setSelection(this.selection);
+  }
+
+  setSelection(selection: BodySelection): void {
+    this.selection = selection;
+    for (const mesh of this.pickables) {
+      const selected = selection === 'torso'
+        ? mesh.userData.bodyPart === true
+        : mesh.userData.limbId === selection;
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      material.emissive.set(selected ? 0x71e6c1 : 0x000000);
+      material.emissiveIntensity = selected ? 0.65 : 0;
+    }
   }
 
   getPickables(): readonly THREE.Mesh[] {

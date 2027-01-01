@@ -1,6 +1,6 @@
 import './styles.css';
 import { createDemoBlock } from './domain/block';
-import type { BoulderDefinition, ForceDirection, LimbId, TechniqueId, ValidationReport } from './domain/types';
+import type { BodySelection, BoulderDefinition, ClimberState, ForceDirection, LimbId, TechniqueId, ValidationReport } from './domain/types';
 import {
   applyLimbForce,
   createClimberState,
@@ -12,6 +12,7 @@ import {
   rebuildSupportHull,
   stepPhysics,
 } from './core/physics';
+import { createFreePoseState, moveFreeBody, moveFreeLimb } from './core/freePose';
 import { applyTechnique } from './core/techniques';
 import { BoulderScene } from './game/scene';
 import { ClimbingInput } from './game/input';
@@ -29,8 +30,13 @@ function byId<T extends HTMLElement>(id: string): T {
 const container = byId<HTMLDivElement>('scene-container');
 let block: BoulderDefinition = loadBlockLocal() ?? createDemoBlock('spray');
 let state = createClimberState(block);
+let climbingState: ClimberState | null = null;
+let climbingElapsed = 0;
+let climbingCompleted = false;
 const frame = createPhysicsFrame();
 let selectedLimb: LimbId = 'leftHand';
+let selectedPart: BodySelection = 'leftHand';
+let physicsMode = false;
 let readMode = false;
 let routeOpen = false;
 let attempt = 1;
@@ -45,12 +51,18 @@ const scene = new BoulderScene(container, block);
 let input: ClimbingInput;
 let routeSetter: RouteSetterController;
 
+function selectPart(selection: BodySelection): void {
+  selectedPart = selection;
+  if (selection !== 'torso') selectedLimb = selection;
+  input?.setSelectedPart(selection);
+  scene.setSelectedPart(selection);
+  hud.setDragState(false, selectedLimb, selection === 'torso');
+}
+
 const hud = new Hud({
-  onLimbSelect: (limbId) => {
-    selectedLimb = limbId;
-    input?.setSelectedLimb(limbId);
-    hud.setDragState(false, limbId);
-  },
+  onLimbSelect: (limbId) => selectPart(limbId),
+  onTorsoSelect: () => selectPart('torso'),
+  onPhysicsMode: () => togglePhysicsMode(),
   onTechnique: (technique) => handleTechnique(technique),
   onForce: (force) => handleForce(force),
   onReadMode: () => toggleReadMode(),
@@ -75,8 +87,10 @@ const hud = new Hud({
   onStyleChange: (style) => {
     block = createDemoBlock(style);
     attempt = 1;
+    climbingState = null;
     resetState();
     scene.setBlock(block, true);
+    scene.setPhysicsMode(physicsMode, state);
     hud.syncBlock(block);
     syncBestTime();
     routeSetter?.refresh();
@@ -85,6 +99,7 @@ const hud = new Hud({
   onModeChange: (mode) => {
     block.mode = mode;
     attempt = 1;
+    climbingState = null;
     resetState();
     hud.syncBlock(block);
     syncBestTime();
@@ -94,10 +109,7 @@ const hud = new Hud({
 });
 
 input = new ClimbingInput(scene.renderer.domElement, scene, {
-  onSelect: (limbId) => {
-    selectedLimb = limbId;
-    hud.setDragState(false, limbId);
-  },
+  onSelect: (selection) => selectPart(selection),
   onPlace: (limbId, holdId) => {
     const result = placeLimb(state, block, limbId, holdId);
     hud.toast(result.message);
@@ -116,23 +128,27 @@ input = new ClimbingInput(scene.renderer.domElement, scene, {
     hud.toast(result.message);
     if (result.ok) checkTop();
   },
+  onFreeLimbMove: (limbId, point) => moveFreeLimb(state, limbId, point),
+  onFreeBodyMove: (point) => moveFreeBody(state, point),
   onInteraction: () => audio.unlock(),
-  onDragState: (active, body) => hud.setDragState(active, selectedLimb, body),
+  onDragState: (active, body) => hud.setDragState(active, selectedLimb, body || selectedPart === 'torso'),
 });
 
 routeSetter = new RouteSetterController({
   getBlock: () => block,
   onChange: (changedBlock) => {
     block = changedBlock;
-    rebuildSupportHull(state, block);
+    if (!physicsMode) rebuildSupportHull(state, block);
     scene.setBlock(block);
     scene.setInputMode(!readMode && !routeOpen, readMode, routeOpen);
   },
   onReplace: (replacement) => {
     block = replacement;
     attempt = 1;
+    climbingState = null;
     resetState();
     scene.setBlock(block, true);
+    scene.setPhysicsMode(physicsMode, state);
     scene.setInputMode(!readMode && !routeOpen, readMode, routeOpen);
     hud.syncBlock(block);
     syncBestTime();
@@ -175,7 +191,8 @@ function resetFrame(): void {
 }
 
 function resetState(): void {
-  state = createClimberState(block);
+  state = physicsMode ? createFreePoseState() : createClimberState(block);
+  if (!physicsMode) climbingState = null;
   resetFrame();
   elapsed = 0;
   completed = false;
@@ -186,11 +203,39 @@ function resetState(): void {
 function resetGame(): void {
   attempt += 1;
   resetState();
-  hud.toast('Retour au départ.');
+  hud.toast(physicsMode ? 'Posture libre réinitialisée.' : 'Retour au départ.');
+}
+
+function togglePhysicsMode(): void {
+  if (routeOpen) return;
+  physicsMode = !physicsMode;
+  readMode = false;
+  if (physicsMode) {
+    climbingState = state;
+    climbingElapsed = elapsed;
+    climbingCompleted = completed;
+    state = createFreePoseState();
+    completed = false;
+  } else {
+    const savedClimbing = climbingState && !climbingState.falling ? climbingState : null;
+    state = savedClimbing ?? createClimberState(block);
+    elapsed = savedClimbing ? climbingElapsed : 0;
+    completed = savedClimbing ? climbingCompleted : false;
+    climbingState = null;
+  }
+  resetFrame();
+  hud.hideFall();
+  input.setPhysicsMode(physicsMode);
+  scene.setPhysicsMode(physicsMode, state);
+  selectPart(selectedPart);
+  updateInputMode();
+  hud.toast(physicsMode
+    ? 'Test physique : le mur est masqué, manipulez le bonhomme en l’air.'
+    : 'Mode grimpe : les appuis et la physique reprennent.');
 }
 
 function checkTop(): void {
-  if (completed || !isTopCompleted(state, block)) return;
+  if (physicsMode || completed || !isTopCompleted(state, block)) return;
   completed = true;
   audio.success();
   if (block.mode === 'competition') {
@@ -201,6 +246,7 @@ function checkTop(): void {
 }
 
 function handleTechnique(technique: TechniqueId): void {
+  if (physicsMode) return;
   audio.unlock();
   const result = applyTechnique(state, block, technique, selectedLimb);
   if (technique === 'flag' || technique === 'smear') {
@@ -215,6 +261,7 @@ function handleTechnique(technique: TechniqueId): void {
 }
 
 function handleForce(force: ForceDirection): void {
+  if (physicsMode) return;
   audio.unlock();
   const result = applyLimbForce(state, block, selectedLimb, force);
   hud.toast(result.message);
@@ -225,15 +272,22 @@ function handleForce(force: ForceDirection): void {
 }
 
 function updateInputMode(): void {
-  const playEnabled = !readMode && !routeOpen && !validationPending && validationReport?.ok === true;
+  const playEnabled = !routeOpen && (physicsMode || (!readMode && !validationPending && validationReport?.ok === true));
   scene.setInputMode(playEnabled, readMode, routeOpen);
   input.setEnabled(playEnabled);
+  hud.setPhysicsMode(physicsMode);
   hud.setReadMode(readMode);
   hud.setRouteSetterOpen(routeOpen);
+  scene.setSelectedPart(selectedPart);
 }
 
 function toggleReadMode(): void {
   if (routeOpen) return;
+  if (physicsMode) {
+    scene.resetCamera();
+    hud.toast('Caméra recentrée sur le bonhomme.');
+    return;
+  }
   readMode = !readMode;
   updateInputMode();
   hud.toast(readMode ? 'Mode lecture : orbite, zoom et vecteurs de traction.' : 'Mode grimpe : les gestes reprennent la main.');
@@ -247,6 +301,7 @@ function toggleRouteSetter(): void {
   } else {
     routeSetter.close();
     resetState();
+    scene.setPhysicsMode(physicsMode, state);
     validateCurrent();
   }
   updateInputMode();
@@ -256,7 +311,7 @@ function animate(now: number): void {
   const delta = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
   lastTime = now;
   const playing = !readMode && !routeOpen;
-  if (playing) {
+  if (playing && !physicsMode) {
     if (block.mode === 'competition' && !completed && !state.falling) elapsed += delta;
     stepPhysics(state, block, delta, frame);
     if (frame.event === 'slip') {
@@ -277,7 +332,7 @@ function animate(now: number): void {
   }
   scene.update(state, frame, delta);
   scene.render();
-  hud.update(frame, block, selectedLimb, attempt, elapsed);
+  hud.update(frame, block, selectedPart, attempt, elapsed);
   requestAnimationFrame(animate);
 }
 
@@ -288,6 +343,7 @@ window.addEventListener('beforeunload', () => {
   scene.dispose();
 });
 
+scene.setSelectedPart(selectedPart);
 hud.syncBlock(block);
 syncBestTime();
 updateInputMode();

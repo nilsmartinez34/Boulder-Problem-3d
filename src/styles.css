@@ -64,6 +64,10 @@ select:focus, input:focus { border-color: var(--mint); box-shadow: 0 0 0 2px rgb
 .limb-button span { display: inline-block; width: 20px; color: var(--mint); font-size: 16px; }
 .limb-button.selected { color: #10251f; background: var(--mint); border-color: var(--mint); font-weight: 750; }
 .limb-button.selected span { color: #10251f; }
+.torso-button { grid-column: 1 / -1; text-align: center; }
+.torso-button span { width: auto; margin-right: 5px; }
+.physics-help { margin-top: 10px; padding: 9px; border: 1px solid rgba(113, 230, 193, 0.25); border-radius: 7px; color: var(--mint); background: rgba(113, 230, 193, 0.06); font-size: 11px; line-height: 1.45; }
+.hud-panel.physics-mode .climb-controls { display: none; }
 .technique-grid, .force-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .technique-grid button:last-child { grid-column: 1 / -1; }
 .technique-grid button:hover, .technique-grid button.active, .force-grid button:hover { color: var(--mint); border-color: rgba(113, 230, 193, 0.6); }
