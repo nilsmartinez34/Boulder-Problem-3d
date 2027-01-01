@@ -802,14 +802,14 @@ export class RealisticCharacter {
     this.bones = new Map(bones.map(b => [b.name as BoneName, b]));
 
     // Matériaux PBR réalistes
-    this.skinMaterial = new THREE.MeshStandardMaterial({
+    this.skinMaterial = new THREE.MeshPhysicalMaterial({
       color: 0xe8b896,
       roughness: 0.45,
       metalness: 0.02,
-      subsurfaceScattering: true,
-      subsurfaceScatteringColor: new THREE.Color(0xff8844),
-      subsurfaceScatteringIntensity: 0.15,
+      transmission: 0.02,
       thickness: 0.04,
+      clearcoat: 0.1,
+      clearcoatRoughness: 0.3,
       skinning: true,
     });
 
