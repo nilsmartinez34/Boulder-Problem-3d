@@ -6,8 +6,8 @@ import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { composeTRS } from '../domain/matrix';
-import type { BoulderDefinition, ClimberState, HoldDefinition, LimbId, PhysicsFrame, Vec3 } from '../domain/types';
-import { clamp } from '../core/math';
+import type { BodySelection, BoulderDefinition, ClimberState, HoldDefinition, LimbId, PhysicsFrame, Vec3 } from '../domain/types';
+import { clamp, copyVec3, vec3 } from '../core/math';
 import { ClimberRig } from './rig';
 import { holdColorHex } from './palette';
 import { createWallTextureSet, createHoldTextureSet, type ProceduralTextureSet } from './proceduralTextures';
@@ -62,6 +62,9 @@ export class BoulderScene {
   private readonly pointer = new THREE.Vector2();
   private readonly wallPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private readonly bodyPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.48);
+  private readonly dragPlane = new THREE.Plane();
+  private readonly dragPlaneNormal = new THREE.Vector3();
+  private readonly dragPlaneOrigin = new THREE.Vector3();
   private readonly intersection = new THREE.Vector3();
   private comZ = 0.48;
   private readonly matrix = new THREE.Matrix4();
@@ -76,6 +79,11 @@ export class BoulderScene {
   private composer: EffectComposer;
   private ssaoPass: SSAOPass;
   private environmentTarget: THREE.WebGLRenderTarget | null = null;
+  private currentState: ClimberState | null = null;
+  private physicsMode = false;
+  private routeEnabled = false;
+  private readEnabled = false;
+  private manipulationActive = false;
 
   constructor(container: HTMLElement, block: BoulderDefinition) {
     this.container = container;
@@ -90,6 +98,7 @@ export class BoulderScene {
     this.renderer.domElement.id = 'game-canvas';
     this.renderer.domElement.dataset.engine = 'three.js';
     this.renderer.domElement.dataset.renderStatus = 'ready';
+    this.renderer.domElement.dataset.sceneMode = 'climb';
     container.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
@@ -184,14 +193,20 @@ export class BoulderScene {
     this.buildVolumes();
     this.buildMarkers();
     this.buildDirections();
-    this.rig.group.visible = true;
+    this.applyVisibility();
     if (resetCamera) this.resetCamera();
   }
 
   resetCamera(): void {
-    const height = this.block.wall.height;
-    this.camera.position.set(0, height * 0.42, Math.max(7.2, height * 1.18));
-    this.controls.target.set(0, height * 0.42, 0);
+    if (this.physicsMode) {
+      const com = this.currentState?.com ?? vec3(0, 1.6, 0.6);
+      this.controls.target.set(com.x, com.y, com.z);
+      this.camera.position.set(com.x + 2.2, com.y + 0.65, com.z + 3.2);
+    } else {
+      const height = this.block.wall.height;
+      this.camera.position.set(0, height * 0.42, Math.max(7.2, height * 1.18));
+      this.controls.target.set(0, height * 0.42, 0);
+    }
     this.camera.lookAt(this.controls.target);
     this.controls.update();
   }
@@ -417,21 +432,59 @@ export class BoulderScene {
   }
 
   setReadMode(enabled: boolean): void {
-    this.controls.enabled = enabled;
-    this.directionsGroup.visible = enabled;
+    this.readEnabled = enabled;
+    this.applyVisibility();
   }
 
   setRouteSetter(enabled: boolean): void {
-    this.controls.enabled = enabled;
-    this.rig.group.visible = !enabled;
-    this.directionsGroup.visible = enabled;
+    this.routeEnabled = enabled;
+    this.applyVisibility();
+  }
+
+  setPhysicsMode(enabled: boolean, state: ClimberState): void {
+    this.physicsMode = enabled;
+    this.renderer.domElement.dataset.sceneMode = enabled ? 'physics' : 'climb';
+    this.currentState = state;
+    this.applyVisibility();
+    this.resetCamera();
+  }
+
+  setSelectedPart(selection: BodySelection): void {
+    this.renderer.domElement.dataset.selectedPart = selection;
+    this.rig.setSelection(selection);
+  }
+
+  setManipulationActive(active: boolean): void {
+    this.manipulationActive = active;
+    this.controls.enabled = !active;
+  }
+
+  getBodyPosition(): Vec3 {
+    return this.currentState ? copyVec3(this.currentState.com) : vec3(0, 1.6, 0.6);
+  }
+
+  getLimbTarget(limbId: LimbId): Vec3 {
+    return this.currentState ? copyVec3(this.currentState.limbs[limbId].target) : vec3();
   }
 
   setInputMode(playEnabled: boolean, readEnabled: boolean, routeEnabled: boolean): void {
-    this.controls.enabled = readEnabled || routeEnabled;
-    this.directionsGroup.visible = readEnabled || routeEnabled;
-    this.rig.group.visible = !routeEnabled;
-    this.dragMarker.visible = this.dragMarker.visible && playEnabled;
+    this.readEnabled = readEnabled;
+    this.routeEnabled = routeEnabled;
+    this.controls.enabled = !this.manipulationActive;
+    this.applyVisibility();
+    this.dragMarker.visible = this.dragMarker.visible && playEnabled && !routeEnabled;
+  }
+
+  private applyVisibility(): void {
+    const environmentVisible = this.routeEnabled || !this.physicsMode;
+    this.wallGroup.visible = environmentVisible;
+    this.holdsGroup.visible = environmentVisible;
+    this.volumesGroup.visible = environmentVisible;
+    this.markersGroup.visible = environmentVisible;
+    this.directionsGroup.visible = environmentVisible && (this.readEnabled || this.routeEnabled);
+    this.rig.group.visible = !this.routeEnabled;
+    this.comMarker.visible = environmentVisible && !this.routeEnabled;
+    if (this.routeEnabled) this.dragMarker.visible = false;
   }
 
   getHold(holdId: string): HoldDefinition | undefined {
@@ -449,8 +502,8 @@ export class BoulderScene {
 
   pick(clientX: number, clientY: number): PickResult {
     this.setRay(clientX, clientY);
-    const holdHits = this.holdMesh ? this.raycaster.intersectObject(this.holdMesh, false) : [];
-    const rigHits = this.raycaster.intersectObjects([...this.rig.getPickables()], false);
+    const holdHits = this.holdMesh && this.holdsGroup.visible ? this.raycaster.intersectObject(this.holdMesh, false) : [];
+    const rigHits = this.rig.group.visible ? this.raycaster.intersectObjects([...this.rig.getPickables()], false) : [];
     const firstHold = holdHits[0];
     const firstRigHit = rigHits[0];
     if (firstHold && (!firstRigHit || firstHold.distance <= firstRigHit.distance)) {
@@ -467,7 +520,7 @@ export class BoulderScene {
 
   pickHold(clientX: number, clientY: number): string | null {
     this.setRay(clientX, clientY);
-    if (!this.holdMesh) return null;
+    if (!this.holdMesh || !this.holdsGroup.visible) return null;
     const hit = this.raycaster.intersectObject(this.holdMesh, false)[0];
     if (!hit || hit.instanceId === undefined) return null;
     return this.holdIds[hit.instanceId] ?? null;
@@ -494,6 +547,19 @@ export class BoulderScene {
     return true;
   }
 
+  freePoint(clientX: number, clientY: number, origin: Vec3, out: Vec3): boolean {
+    this.setRay(clientX, clientY);
+    this.camera.getWorldDirection(this.dragPlaneNormal);
+    this.dragPlaneOrigin.set(origin.x, origin.y, origin.z);
+    this.dragPlane.setFromNormalAndCoplanarPoint(this.dragPlaneNormal, this.dragPlaneOrigin);
+    const point = this.raycaster.ray.intersectPlane(this.dragPlane, this.intersection);
+    if (!point) return false;
+    out.x = point.x;
+    out.y = point.y;
+    out.z = point.z;
+    return true;
+  }
+
   showDragMarker(position: Vec3 | null, valid = true, body = false): void {
     this.dragMarker.visible = position !== null;
     this.dragMarker.scale.setScalar(body ? 1.45 : 1);
@@ -506,7 +572,17 @@ export class BoulderScene {
   }
 
   update(state: ClimberState, frame: PhysicsFrame, deltaSeconds = 1 / 60): void {
+    this.currentState = state;
     this.comZ = state.com.z;
+    if (this.physicsMode && !this.routeEnabled && !this.manipulationActive) {
+      const dx = state.com.x - this.controls.target.x;
+      const dy = state.com.y - this.controls.target.y;
+      const dz = state.com.z - this.controls.target.z;
+      this.controls.target.set(state.com.x, state.com.y, state.com.z);
+      this.camera.position.x += dx;
+      this.camera.position.y += dy;
+      this.camera.position.z += dz;
+    }
     this.rig.update(state);
     this.comMarker.position.set(state.com.x, state.com.y, 0.035);
     const material = this.comMarker.material as THREE.MeshBasicMaterial;

@@ -10,13 +10,13 @@
 - DPR plafonné à `2` ;
 - ombres douces `PCFSoftShadowMap`.
 
-La scène utilise un fond coloré, un `FogExp2` discret, une `HemisphereLight`, une lumière directionnelle key avec ombre `2048 x 2048`, une lumière rim et une lumière de remplissage. Un `RoomEnvironment` préfiltré avec `PMREMGenerator` fournit un environnement PBR local, sans HDRI externe. La caméra est une `PerspectiveCamera` pilotée par `OrbitControls` en mode Lecture ; le cadrage initial conserve le grimpeur et le mur visibles.
+La scène utilise un fond coloré, un `FogExp2` discret, une `HemisphereLight`, une lumière directionnelle key avec ombre `2048 x 2048`, une lumière rim et une lumière de remplissage. Un `RoomEnvironment` préfiltré avec `PMREMGenerator` fournit un environnement PBR local, sans HDRI externe. La caméra est une `PerspectiveCamera` pilotée par `OrbitControls` en mode Grimpe, Lecture et Test physique ; le cadrage initial conserve le grimpeur et le mur visibles, puis recentre le bonhomme seul en mode test.
 
 ## Matériaux PBR
 
 Le mur et le sol utilisent `MeshStandardMaterial`. Les prises utilisent `MeshPhysicalMaterial` avec un clearcoat discret, des normal maps et une couleur par instance. Leur géométrie et leurs échelles varient selon la famille (`bac`, `reglette`, `plat`, etc.), tout en respectant la matrice TRS du route setter. Les prises et leurs bases sont dessinées avec `InstancedMesh`.
 
-Le mur ajoute des joints de panneaux, des rails latéraux et des trous avec inserts métalliques discrets, également instanciés. Le grimpeur utilise des capsules pour le torse et les segments, des ellipsoïdes pour le bassin, la poitrine et la tête, ainsi que des mains et chaussures distinctes.
+Le mur ajoute des joints de panneaux, des rails latéraux et des trous avec inserts métalliques discrets, également instanciés. Le grimpeur utilise des capsules pour le torse et les segments, des ellipsoïdes pour le bassin, la poitrine et la tête, ainsi que des mains et chaussures distinctes. Chaque partie pickable a son propre matériau afin que la sélection d’un membre ou du buste produise un surlignage emissif localisé.
 
 ## Textures procédurales
 
@@ -63,7 +63,7 @@ Le SSAO et la génération de textures ont un coût CPU/GPU : le prototype privi
 npm run dev
 ```
 
-Sélectionner **Spraywall coloré**, puis **Lecture** pour orbiter, zoomer et inspecter les textures, les ombres et l’occlusion ambiante.
+Sélectionner **Spraywall coloré**, puis glisser une zone vide pour orbiter, zoomer et inspecter les textures, les ombres et l’occlusion ambiante. **Test physique** isole le bonhomme pour inspecter les mobilités et le surlignage des parties sélectionnées.
 
 ```bash
 npm run test:graphics

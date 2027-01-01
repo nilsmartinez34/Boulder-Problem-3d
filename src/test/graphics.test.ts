@@ -44,6 +44,18 @@ describe('graphic engine', () => {
     }
   });
 
+  it('highlights only the selected limb or torso', () => {
+    const rig = new ClimberRig();
+    rig.setSelection('rightFoot');
+    const limbHighlight = rig.getPickables().filter((part) => (part.material as THREE.MeshStandardMaterial).emissiveIntensity > 0);
+    expect(limbHighlight).toHaveLength(4);
+    expect(limbHighlight.every((part) => part.userData.limbId === 'rightFoot')).toBe(true);
+    rig.setSelection('torso');
+    const torsoHighlight = rig.getPickables().filter((part) => (part.material as THREE.MeshStandardMaterial).emissiveIntensity > 0);
+    expect(torsoHighlight).toHaveLength(3);
+    expect(torsoHighlight.every((part) => part.userData.bodyPart === true)).toBe(true);
+  });
+
   it('keeps every spraywall hold transform finite', () => {
     const block = createDemoBlock('spray');
     for (const hold of block.holds) {

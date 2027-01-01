@@ -5,11 +5,13 @@ import {
   createClimberState,
   createPhysicsFrame,
   isTopCompleted,
+  limbRoot,
   moveClimberBody,
   placeLimb,
   stepPhysics,
 } from '../core/physics';
 import { validateBlock } from '../core/validator';
+import { createFreePoseState, moveFreeBody, moveFreeLimb } from '../core/freePose';
 
 describe('gameplay physics engine', () => {
   it('regenerates energy while resting in a stable posture', () => {
@@ -71,5 +73,24 @@ describe('gameplay physics engine', () => {
     const report = validateBlock(createDemoBlock('spray'));
     expect(report.ok).toBe(true);
     expect(report.stats.topReachable).toBe(true);
+  });
+
+  it('poses a free limb without climbing energy or supports', () => {
+    const state = createFreePoseState();
+    const target = moveFreeLimb(state, 'leftHand', { x: -2, y: 2, z: 0.6 });
+    expect(state.limbs.leftHand.holdId).toBeNull();
+    expect(state.limbs.leftHand.target).toEqual(target);
+    expect(state.energy).toBe(100);
+    expect(state.supportHull).toEqual([]);
+    const root = limbRoot(state, 'leftHand');
+    expect(Math.hypot(target.x - root.x, target.y - root.y, target.z - root.z)).toBeCloseTo(1.04, 5);
+  });
+
+  it('moves the whole free body while preserving limb offsets', () => {
+    const state = createFreePoseState();
+    const handOffset = state.limbs.leftHand.target.x - state.com.x;
+    moveFreeBody(state, { x: 1, y: 2, z: 0.9 });
+    expect(state.com).toEqual({ x: 1, y: 2, z: 0.9 });
+    expect(state.limbs.leftHand.target.x - state.com.x).toBeCloseTo(handOffset, 5);
   });
 });

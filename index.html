@@ -28,6 +28,7 @@
             </select>
           </label>
           <button id="read-mode" class="button secondary" type="button">◎ Lecture</button>
+          <button id="physics-mode" class="button secondary" type="button">⚙ Test physique</button>
           <button id="route-setter-toggle" class="button secondary" type="button">⚒ Route setter</button>
         </div>
       </header>
@@ -35,11 +36,13 @@
       <div class="hud-dock">
         <aside id="hud-panel" class="panel hud-panel">
           <div class="panel-kicker">SESSION / <span id="block-name">Démo</span></div>
+          <div class="climb-controls">
           <div class="metric"><span>ÉNERGIE</span><output id="energy-value">100</output></div>
           <div class="meter"><div id="energy-bar" class="meter-fill energy"></div></div>
           <div class="metric"><span>GLISSADE / ZIP</span><output id="slip-value">0%</output></div>
           <div class="meter"><div id="slip-bar" class="meter-fill slip"></div></div>
           <div id="zip-readout" class="zip-readout">Appuis stables</div>
+          </div>
 
           <div class="section-label">Membre sélectionné</div>
           <div class="limb-grid">
@@ -47,8 +50,11 @@
             <button class="limb-button" data-limb="rightHand" type="button"><span>↗</span>Main D</button>
             <button class="limb-button" data-limb="leftFoot" type="button"><span>↙</span>Pied G</button>
             <button class="limb-button" data-limb="rightFoot" type="button"><span>↘</span>Pied D</button>
+            <button id="torso-select" class="limb-button torso-button" data-body="torso" type="button"><span>●</span>Buste</button>
           </div>
+          <div id="physics-help" class="physics-help hidden">Glissez un membre ou le buste pour poser le bonhomme en l’air. Glissez le fond pour orbiter.</div>
 
+          <div class="climb-controls">
           <div class="section-label">Techniques</div>
           <div class="technique-grid">
             <button data-technique="flag" type="button">Drapeau</button>
@@ -69,6 +75,7 @@
             <button id="checkpoint" class="button tiny" type="button">Checkpoint</button>
             <button id="restore-checkpoint" class="button tiny" type="button">Restaurer</button>
             <button id="reset" class="button tiny danger" type="button">Reset</button>
+          </div>
           </div>
         </aside>
         <button id="hud-toggle" class="hud-toggle" type="button" aria-expanded="true" aria-controls="hud-panel" aria-label="Masquer les commandes">Masquer</button>
@@ -138,7 +145,7 @@
 
       <div id="toast" class="toast" role="status"></div>
       <div id="fall-overlay" class="fall-overlay hidden"><div class="fall-card"><span id="fall-title">ZIP !</span><p id="fall-message">Le mouvement s’est terminé.</p><button id="fall-reset" class="button accent" type="button">Revenir au départ</button></div></div>
-      <footer class="help-bar"><span>Glissez un membre pour le placer · glissez le buste pour vous déplacer</span><span id="drag-state">Sélectionnez un membre ou glissez le buste</span></footer>
+      <footer class="help-bar"><span id="help-instructions">Glissez un membre pour le placer · glissez le buste pour vous déplacer · glissez le fond pour orbiter</span><span id="drag-state">Sélectionnez un membre ou glissez le buste</span></footer>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -6,6 +6,9 @@ Prototype de jeu d’escalade de bloc 3D pour le navigateur, construit avec **Th
 
 - Placement des quatre membres par pointeur, avec portée anatomique et coût d’énergie.
 - Drag-and-drop du buste pour déplacer le CoM sans dépasser la portée des appuis.
+- Mode **Test physique** : bonhomme seul en l’air, membres et buste manipulables en 3D avec limites anatomiques, sans énergie ni chute.
+- Caméra orbitale dans les modes grimpe et test, avec recentrage automatique sur le bonhomme en mode test.
+- Surlignage du membre ou du buste sélectionné.
 - Traction et poussée avec le membre sélectionné, modulées par la qualité de l’appui.
 - Techniques d’escalade : drapeau, adhérence, drop-knee, rotation de bassin et match.
 - Physics de gameplay lisible : enveloppe d’appuis, repos, glissade, fenêtre zip et chute contrôlée.
@@ -47,6 +50,9 @@ npm run test:browser
 - **Clic / tap + glisser le buste** : déplacer le CoM dans le plan du mur, avec une limite de portée et un coût d’énergie.
 - **Tirer / Pousser** : appliquer un effort avec le membre actif ; les boutons **Main G/D** et **Pied G/D** le choisissent.
 - Cliquer directement sur le rig sélectionne aussi un membre.
+- **Caméra** : glissez une zone vide pour orbiter, molette pour zoomer et clic droit pour panoramique, en mode grimpe comme en mode test.
+- **Test physique** : le bouton bascule sur un bonhomme seul ; glissez un membre ou le buste pour tester les mobilités, puis **Grimpe** pour retrouver votre essai.
+- **Sélection** : cliquez sur un membre ou sur **Buste** pour le surligner dans la scène.
 - **Lecture** : orbite, zoom et panoramique via `OrbitControls`, vecteurs de traction et repères départ/top.
 - **Drapeau / Adhérence** : avec un pied actif, appliquer la technique ou la choisir avant de déposer le pied sur le mur.
 - **Drop-knee / Bassin** : rapprocher le CoM du mur et modifier la posture.
