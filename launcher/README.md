@@ -30,15 +30,13 @@ cd launcher
 Install-Module -Name ps2exe -Force -Scope CurrentUser
 
 # Compiler
-& "$env:ProgramFiles\WindowsPowerShell\Modules\ps2exe\ps2exe.ps1" `
+Import-Module ps2exe
+Invoke-PS2EXE `
     -inputFile "launch.ps1" `
     -outputFile "..\BlockProblem3D.exe" `
     -title "Block Problem 3D" `
     -description "Simulateur d'escalade de bloc photoréaliste" `
-    -version "1.0.0.0" `
-    -requireAdmin `
-    -noConsole `
-    -runtime "net6.0"
+    -version "1.0.0.0"
 ```
 
 ## Résultat
@@ -95,10 +93,9 @@ BlockProblem3D.exe -Help
 
 - Windows 10/11
 - PowerShell 5.1+
-- **`.NET 6.0+ SDK`** (obligatoire - https://dotnet.microsoft.com/download)
 - PS2EXE module (`Install-Module -Name ps2exe` - auto-installé par le script)
 
-> **Important** : PS2EXE compile le script PowerShell en exécutable .NET natif. Cela nécessite le **SDK .NET 6.0+** (pas seulement le runtime) pour la compilation. L'exécutable final fonctionnera sur n'importe quelle machine avec .NET 6.0+ runtime.
+> **Important** : avec Windows PowerShell 5.1, PS2EXE utilise le compilateur .NET Framework déjà présent sur Windows. Aucun SDK .NET 6 distinct n'est requis.
 - Git (optionnel, pour le commit hash)
 
 ## Prérequis pour l'exécution
@@ -126,5 +123,5 @@ Si erreur de permission, lancer PowerShell en **Administrateur**.
 - Regarder les logs dans la console
 
 ### L'exe ne se lance pas
-- Vérifier que .NET 6.0+ est installé
-- `dotnet --version` doit afficher 6.x ou plus
+- Vérifier que Node.js 22+ et npm sont dans le `PATH`
+- Vérifier que Windows PowerShell 5.1 et .NET Framework sont disponibles

@@ -1,4 +1,4 @@
-<# 
+﻿<#
 .SYNOPSIS
     Build script pour compiler le launcher PowerShell en EXE avec PS2EXE
 
@@ -19,7 +19,7 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $ProjectRoot = Resolve-Path (Join-Path $ScriptDir "..")
 $SourcePs1 = Join-Path $ScriptDir "launch.ps1"
 $OutputExe = Join-Path $ProjectRoot "BlockProblem3D.exe"
-$Ps2exePath = Join-Path $env:ProgramFiles "WindowsPowerShell\Modules\ps2exe\ps2exe.ps1"
+$Ps2exeModule = Get-Module -ListAvailable -Name ps2exe | Select-Object -First 1
 
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host "  BLOCK PROBLEM 3D - BUILD LAUNCHER" -ForegroundColor Magenta
@@ -34,7 +34,7 @@ if (-not (Test-Path $SourcePs1)) {
 Write-Host "Source: $SourcePs1" -ForegroundColor Green
 
 # Installer PS2EXE si nécessaire
-if (-not (Test-Path $Ps2exePath) -or $InstallPs2exe) {
+if ($null -eq $Ps2exeModule -or $InstallPs2exe) {
     Write-Host "Installation de PS2EXE..." -ForegroundColor Yellow
     try {
         Install-Module -Name ps2exe -Force -Scope CurrentUser -ErrorAction Stop
@@ -69,15 +69,6 @@ try {
 }
 catch { }
 
-# Vérifier .NET 6.0+
-$dotnetVersion = & dotnet --version 2>$null
-if (-not $dotnetVersion) {
-    Write-Error ".NET SDK non trouvé. Installez .NET 6.0+ depuis https://dotnet.microsoft.com/download"
-    Write-Host "Le launcher nécessite .NET 6.0+ pour être compilé en EXE." -ForegroundColor Yellow
-    exit 1
-}
-Write-Host ".NET trouvé: $dotnetVersion" -ForegroundColor Green
-
 # Trouver le chemin de ps2exe.ps1
 $Ps2exeModulePath = (Get-Module -ListAvailable -Name ps2exe | Select-Object -First 1).ModuleBase
 $Ps2exeScript = Join-Path $Ps2exeModulePath "ps2exe.ps1"
@@ -94,23 +85,24 @@ try {
     $iconPath = Join-Path $ProjectRoot "public\icon.ico"
     $iconParam = @{}
     if (Test-Path $iconPath) {
-        $iconParam = @{ icon = $iconPath }
+        $iconParam = @{ iconFile = $iconPath }
     }
     else {
         Write-Host "Icône non trouvée ($iconPath), compilation sans icône personnalisée" -ForegroundColor Yellow
     }
     
-    & $Ps2exeScript `
+    Import-Module ps2exe -Force -ErrorAction Stop
+    Invoke-PS2EXE `
         -inputFile $SourcePs1 `
         -outputFile $OutputExe `
         -title "Block Problem 3D" `
         -description "Simulateur d'escalade de bloc photoréaliste" `
         -version $AppVersion `
         @iconParam `
-        -requireAdmin `
-        -noConsole `
-        -runtime "net6.0" `
         -ErrorAction Stop
+    if (-not (Test-Path $OutputExe)) {
+        throw "PS2EXE n'a pas créé l'exécutable"
+    }
     
     Write-Host "Compilation réussie !" -ForegroundColor Green
 }

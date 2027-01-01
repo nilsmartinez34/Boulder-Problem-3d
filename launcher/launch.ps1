@@ -1,4 +1,4 @@
-<# 
+﻿<#
 .SYNOPSIS
     Block Problem 3D - Launcher
     Lance le serveur de développement Vite et ouvre le navigateur
@@ -18,12 +18,17 @@ param(
     [switch]$Production = $false,
     [switch]$NoBrowser = $false,
     [string]$Port = "5173",
-    [string]$Host = "localhost"
+    [Alias("Host")]
+    [string]$HostName = "localhost"
 )
 
 # Configuration
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
-$ProjectRoot = Resolve-Path (Join-Path $ScriptDir "..")
+if ($null -ne $ScriptRoot) {
+    $ProjectRoot = $ScriptRoot
+}
+else {
+    $ProjectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+}
 $PackageJson = Join-Path $ProjectRoot "package.json"
 
 # Couleurs pour la console
@@ -61,19 +66,21 @@ function Check-Prerequisites {
     Write-Log "Vérification des prérequis..." -Level 'Info'
     
     # Vérifier Node.js
-    $nodeVersion = & node --version 2>$null
-    if (-not $nodeVersion) {
+    $nodeCommand = Get-Command node -ErrorAction SilentlyContinue
+    if ($null -eq $nodeCommand) {
         Write-Log "ERREUR: Node.js non trouvé. Installez Node.js depuis https://nodejs.org" -Level 'Error' -Color $Colors.Error
         return $false
     }
+    $nodeVersion = & $nodeCommand.Source --version
     Write-Log "Node.js: $nodeVersion" -Level 'Success'
     
     # Vérifier npm
-    $npmVersion = & npm --version 2>$null
-    if (-not $npmVersion) {
+    $npmCommand = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    if ($null -eq $npmCommand) {
         Write-Log "ERREUR: npm non trouvé." -Level 'Error' -Color $Colors.Error
         return $false
     }
+    $npmVersion = & $npmCommand.Source --version
     Write-Log "npm: $npmVersion" -Level 'Success'
     
     # Vérifier package.json
@@ -93,7 +100,7 @@ function Install-Dependencies {
     if (-not (Test-Path $nodeModules)) {
         Write-Log "Premier lancement: installation npm..." -Level 'Warning'
         try {
-            & npm install --prefix $ProjectRoot
+            & npm.cmd install --prefix $ProjectRoot
             Write-Log "Dépendances installées avec succès" -Level 'Success'
         }
         catch {
@@ -110,18 +117,24 @@ function Install-Dependencies {
 function Start-DevServer {
     param(
         [string]$Port,
-        [string]$Host,
+        [string]$HostName,
         [bool]$Production
     )
     
-    $script = if ($Production) { "build && preview" } else { "dev" }
-    $args = if ($Production) { "--port $Port --host $Host" } else { "--port $Port --host $Host" }
+    if ($Production) {
+        $script = 'build && preview'
+        $args = "--port $Port --host ${HostName}"
+    }
+    else {
+        $script = 'dev'
+        $args = "--port $Port --host ${HostName}"
+    }
     
     Write-Log "Démarrage du serveur Vite ($script)..." -Level 'Info'
     
     # Démarrer le processus en arrière-plan
     $processInfo = @{
-        FilePath = "npm"
+        FilePath = "npm.cmd"
         Arguments = "run $script -- $args"
         WorkingDirectory = $ProjectRoot
         RedirectStandardOutput = $true
@@ -140,7 +153,7 @@ function Start-DevServer {
     Write-Log "Processus Vite démarré (PID: $($global:ViteProcess.Id))" -Level 'Success'
     
     # Attendre que le serveur soit prêt
-    Write-Log "Attente du serveur sur http://$Host:$Port..." -Level 'Info'
+    Write-Log "Attente du serveur sur http://${HostName}:$Port..." -Level 'Info'
     $ready = $false
     $attempts = 0
     $maxAttempts = 60  # 30 secondes max
@@ -150,7 +163,7 @@ function Start-DevServer {
         $attempts++
         
         try {
-            $response = Invoke-WebRequest -Uri "http://$Host:$Port" -Method Head -TimeoutSec 2 -ErrorAction Stop
+            $response = Invoke-WebRequest -Uri "http://${HostName}:$Port" -Method Head -TimeoutSec 2 -ErrorAction Stop
             if ($response.StatusCode -eq 200) {
                 $ready = $true
             }
@@ -161,7 +174,7 @@ function Start-DevServer {
     }
     
     if ($ready) {
-        Write-Log "Serveur prêt sur http://$Host:$Port" -Level 'Success'
+        Write-Log "Serveur prêt sur http://${HostName}:$Port" -Level 'Success'
         return $true
     }
     else {
@@ -241,36 +254,47 @@ if ($Help) {
 }
 
 # Gestion Ctrl+C
-[Console]::CancelKeyPress.Add({
-    param($sender, $e)
-    Write-Host ""
-    Write-Log "Interruption demandée..." -Level 'Warning'
-    $e.Cancel = $true
-    Stop-ViteServer
-    exit 0
-})
+try {
+    [Console]::CancelKeyPress.Add({
+        param($sender, $e)
+        Write-Host ""
+        Write-Log "Interruption demandée..." -Level 'Warning'
+        $e.Cancel = $true
+        Stop-ViteServer
+        exit 0
+    })
+}
+catch {
+    # Certains hôtes non interactifs n'exposent pas cet événement.
+}
 
 # Vérifications
 if (-not (Check-Prerequisites)) {
-    Read-Host "Appuyez sur Entrée pour quitter"
+    if (-not [Console]::IsInputRedirected) {
+        Read-Host "Appuyez sur Entrée pour quitter"
+    }
     exit 1
 }
 
 # Installation
 if (-not (Install-Dependencies)) {
-    Read-Host "Appuyez sur Entrée pour quitter"
+    if (-not [Console]::IsInputRedirected) {
+        Read-Host "Appuyez sur Entrée pour quitter"
+    }
     exit 1
 }
 
 # Construire l'URL
-$url = "http://$Host:$Port"
+$url = "http://${HostName}:$Port"
 if ($Production) {
     $url += "/"
 }
 
 # Démarrer le serveur
-if (-not (Start-DevServer -Port $Port -Host $Host -Production $Production)) {
-    Read-Host "Appuyez sur Entrée pour quitter"
+if (-not (Start-DevServer -Port $Port -HostName $HostName -Production $Production)) {
+    if (-not [Console]::IsInputRedirected) {
+        Read-Host "Appuyez sur Entrée pour quitter"
+    }
     exit 1
 }
 
