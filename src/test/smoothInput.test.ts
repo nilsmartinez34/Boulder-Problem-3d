@@ -1,18 +1,31 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import * as THREE from 'three';
 import { SmoothClimbingInput } from '../game/smoothInput';
-import type { BodySelection, LimbId, Vec3 } from '../domain/types';
+import type { Vec3 } from '../domain/types';
 import { vec3 } from '../core/math';
+
+// jsdom ne fournit ni PointerEvent ni la capture de pointeur
+class FakePointerEvent extends MouseEvent {
+  readonly pointerId: number;
+  readonly pointerType: string;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 0;
+    this.pointerType = init.pointerType ?? 'mouse';
+  }
+}
+vi.stubGlobal('PointerEvent', FakePointerEvent);
 
 // Mock BoulderScene
 const createMockScene = () => ({
   renderer: { domElement: { width: 800, height: 600, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) } },
   camera: new THREE.PerspectiveCamera(45, 800/600, 0.1, 100),
-  pick: vi.fn(() => null),
-  pickHold: vi.fn(() => null),
-  getHold: vi.fn(() => undefined),
-  wallPoint: vi.fn((x: number, y: number, out: Vec3) => { out.x = 0; out.y = 1; out.z = 0.025; return true; }),
-  bodyPoint: vi.fn((x: number, y: number, out: Vec3) => { out.x = 0; out.y = 1.6; out.z = 0.48; return true; }),
+  pick: vi.fn((): any => null),
+  pickHold: vi.fn((): any => null),
+  getHold: vi.fn((): any => undefined),
+  wallPoint: vi.fn((_x: number, _y: number, out: Vec3) => { out.x = 0; out.y = 1; out.z = 0.025; return true; }),
+  bodyPoint: vi.fn((_x: number, _y: number, out: Vec3) => { out.x = 0; out.y = 1.6; out.z = 0.48; return true; }),
   freePoint: vi.fn(() => true),
   showDragMarker: vi.fn(),
   setManipulationActive: vi.fn(),
@@ -34,7 +47,7 @@ describe('SmoothClimbingInput', () => {
       onRelease: vi.fn(),
       onWallDrop: vi.fn(),
       onBodyDrop: vi.fn(),
-      onFreeLimbMove: vi.fn((limbId, point) => point),
+      onFreeLimbMove: vi.fn((_limbId, point) => point),
       onFreeBodyMove: vi.fn((point) => point),
       onInteraction: vi.fn(),
       onDragState: vi.fn(),
@@ -43,6 +56,8 @@ describe('SmoothClimbingInput', () => {
     canvas = document.createElement('canvas');
     canvas.width = 800;
     canvas.height = 600;
+    canvas.setPointerCapture = vi.fn();
+    canvas.hasPointerCapture = vi.fn(() => false);
     
     input = new SmoothClimbingInput(canvas, mockScene as any, callbacks);
   });
@@ -86,7 +101,7 @@ describe('SmoothClimbingInput', () => {
   });
 
   it('handles pointer down on hold', () => {
-    const hold = { id: 'test-hold', position: vec3(0, 1.5, 0.1) };
+    const hold = { id: 'test-hold', position: vec3(0, 1.5, 0.1), tags: ['hand'] };
     mockScene.pick.mockReturnValue({ kind: 'hold', holdId: 'test-hold' });
     mockScene.getHold.mockReturnValue(hold);
     
@@ -118,17 +133,17 @@ describe('SmoothClimbingInput', () => {
   it('detects double click for release', () => {
     mockScene.pick.mockReturnValue({ kind: 'limb', limbId: 'leftHand' });
     
-    const event1 = new PointerEvent('pointerdown', { clientX: 400, clientY: 300, pointerId: 1, button: 0, timeStamp: 1000 });
+    const event1 = new PointerEvent('pointerdown', { clientX: 400, clientY: 300, pointerId: 1, button: 0 });
     canvas.dispatchEvent(event1);
     
-    const event2 = new PointerEvent('pointerdown', { clientX: 400, clientY: 300, pointerId: 1, button: 0, timeStamp: 1100 });
+    const event2 = new PointerEvent('pointerdown', { clientX: 400, clientY: 300, pointerId: 1, button: 0 });
     canvas.dispatchEvent(event2);
     
     expect(callbacks.onRelease).toHaveBeenCalledWith('leftHand');
   });
 
   it('handles drag and drop on hold', () => {
-    const hold = { id: 'target-hold', position: vec3(0.5, 2, 0.1) };
+    const hold = { id: 'target-hold', position: vec3(-0.5, 2, 0.1), tags: ['hand'] };
     mockScene.pick
       .mockReturnValueOnce({ kind: 'hold', holdId: 'start-hold' }) // down
       .mockReturnValueOnce({ kind: 'hold', holdId: 'target-hold' }); // move
@@ -149,7 +164,7 @@ describe('SmoothClimbingInput', () => {
 
   it('handles body drag', () => {
     mockScene.pick.mockReturnValue({ kind: 'torso' });
-    mockScene.bodyPoint.mockImplementation((x, y, out) => { out.x = 0.1; out.y = 1.7; out.z = 0.48; return true; });
+    mockScene.bodyPoint.mockImplementation((_x, _y, out) => { out.x = 0.1; out.y = 1.7; out.z = 0.48; return true; });
     
     const downEvent = new PointerEvent('pointerdown', { clientX: 400, clientY: 300, pointerId: 1, button: 0 });
     canvas.dispatchEvent(downEvent);
@@ -167,7 +182,7 @@ describe('SmoothClimbingInput', () => {
     mockScene.pick.mockReturnValue({ kind: 'hold', holdId: 'start-hold' });
     mockScene.getHold.mockReturnValue({ id: 'start-hold', position: vec3(0, 1, 0.1), tags: ['foot'] });
     mockScene.pickHold.mockReturnValue(null);
-    mockScene.wallPoint.mockImplementation((x, y, out) => { out.x = 0.3; out.y = 0.5; out.z = 0.025; return true; });
+    mockScene.wallPoint.mockImplementation((_x, _y, out) => { out.x = 0.3; out.y = 0.5; out.z = 0.025; return true; });
     
     input.setSelectedLimb('leftFoot');
     

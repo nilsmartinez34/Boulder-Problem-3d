@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BodySelection, LimbId, Vec3 } from '../domain/types';
-import { addVec3, copyVec3, lerp, subVec3, vec3, lengthVec3 } from '../core/math';
+import { vec3 } from '../core/math';
 import type { BoulderScene } from './scene';
 
 /**
@@ -79,7 +79,6 @@ export class SmoothClimbingInput {
   private predictedPointer: { x: number; y: number } = { x: 0, y: 0 };
   
   // Réconciliation
-  private pendingServerCorrection: { limbId: LimbId; position: Vec3 } | null = null;
   private reconciliationAlpha = 0;
   
   // Double-clic detection
@@ -90,7 +89,7 @@ export class SmoothClimbingInput {
   // Drag state
   private activePointer: number | null = null;
   private dragStartPointer: { x: number; y: number } = { x: 0, y: 0 };
-  private dragPlaneOrigin = vec3();
+  private dragPlaneOrigin = new THREE.Vector3();
   private dragPlaneNormal = new THREE.Vector3();
   private moved = false;
 
@@ -394,8 +393,6 @@ export class SmoothClimbingInput {
     
     const holdId = this.scene.pickHold(event.clientX, event.clientY);
     const hold = holdId ? this.scene.getHold(holdId) : undefined;
-    const foot = this.dragLimb === 'leftFoot' || this.dragLimb === 'rightFoot';
-    
     if (hold) {
       this.dragHoldId = hold.id;
       this.dragSpring.target.set(hold.position.x, hold.position.y, hold.position.z);

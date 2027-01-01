@@ -6,7 +6,6 @@ import {
   getAllDifficultyLevels,
   DifficultyLevel 
 } from '../domain/block';
-import type { BoulderDefinition } from '../domain/types';
 
 describe('Progressive Blocks', () => {
   describe('getAllDifficultyLevels', () => {

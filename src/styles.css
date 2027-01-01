@@ -518,8 +518,6 @@ h1#home-title { margin: 0 0 6px; font-size: 28px; font-weight: 700; letter-spaci
 .hud-toggle-dock { display: none; align-items: center; justify-content: center; position: fixed; left: 20px; bottom: 20px; z-index: 5; width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: rgba(17, 29, 41, 0.92); backdrop-filter: blur(14px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); color: var(--mint); cursor: pointer; }
 .hud-toggle-dock:hover { transform: scale(1.05); }
 @media (max-width: 768px) {
-  .hud-panel { display: none; }
-  .hud-toggle-dock { display: flex; }
   .home-card { padding: 24px; }
   .mode-grid { grid-template-columns: 1fr; }
   .block-card { flex: 0 0 85%; }
@@ -617,4 +615,20 @@ h1#home-title { margin: 0 0 6px; font-size: 28px; font-weight: 700; letter-spaci
   .mode-name { font-size: 14px; }
   .mode-desc { font-size: 10px; }
   .home-start-btn { padding: 12px; font-size: 14px; }
+}
+
+/* Barre supérieure : disposition des zones */
+.topbar-left, .topbar-right, .topbar-actions { display: flex; align-items: center; gap: 8px; }
+.topbar-divider, .topbar-center { display: none; }
+@media (min-width: 769px) {
+  .topbar-center { display: block; }
+}
+@media (max-width: 768px) {
+  .topbar-left .block-info, .topbar-left .brand-text { display: none; }
+  .topbar-actions { gap: 4px; }
+}
+/* Ces boutons reçoivent un libellé texte depuis le HUD */
+.topbar-actions .icon-button { width: auto; min-width: 36px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+@media (max-width: 768px) {
+  .topbar-actions .button, .topbar-actions .icon-button { padding: 0 6px; font-size: 10px; min-height: 36px; }
 }

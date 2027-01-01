@@ -331,7 +331,7 @@ export class GameController {
       this.currentBlockIndex = (this.currentBlockIndex + 1) % this.blockOrder.length;
       const nextStyle = this.blockOrder[this.currentBlockIndex];
       this.block = createDemoBlock(nextStyle);
-      this.block.mode = this.selectedHomeMode;
+      this.block.mode = this.selectedHomeMode === 'training' ? 'free' : this.selectedHomeMode;
       this.attempt = 1;
       this.climbingState = null;
       this.resetState();

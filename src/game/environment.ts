@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { PMREMGenerator } from 'three/addons/environments/PMREMGenerator.js';
-import type { BoulderDefinition, BlockStyle } from '../domain/types';
+import type { BoulderDefinition } from '../domain/types';
 
 /**
  * Environnement HDRI complet pour éclairage photoréaliste.
@@ -30,7 +29,7 @@ export async function setupHDRIEnvironment(
   scene: THREE.Scene,
   hdriPath = '/hdri/climbing_gym_4k.hdr'
 ): Promise<HDRIEnvironment> {
-  const pmrem = new PMREMGenerator(renderer);
+  const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   const rgbeLoader = new RGBELoader();
@@ -45,9 +44,10 @@ export async function setupHDRIEnvironment(
     hdri.colorSpace = THREE.SRGBColorSpace;
 
     const pmremResult = pmrem.fromEquirectangular(hdri);
-    envMap = pmremResult.texture;
-    envMap.mapping = THREE.EquirectangularReflectionMapping;
-    envMap.colorSpace = THREE.SRGBColorSpace;
+    const texture = pmremResult.texture;
+    envMap = texture;
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    texture.colorSpace = THREE.SRGBColorSpace;
 
     // Configurer la scène
     scene.environment = envMap;
@@ -78,8 +78,8 @@ export async function setupHDRIEnvironment(
  * Environnement procédural de fallback (si HDRI échoue).
  * Version améliorée du RoomEnvironment avec plus de détails.
  */
-function createProceduralEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene): HDRIEnvironment {
-  const pmrem = new PMREMGenerator(renderer);
+export function createProceduralEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene): HDRIEnvironment {
+  const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   // Créer une scène de "studio" procédurale

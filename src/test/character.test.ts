@@ -1,57 +1,8 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
 import * as THREE from 'three';
-import { RealisticCharacter, createSkinnedGeometry } from '../game/character';
-import { SmoothIKSolver } from '../game/character';
-import type { ClimberState, LimbId, Vec3 } from '../domain/types';
+import { RealisticCharacter, createSkinnedGeometry, SmoothIKSolver, BONE_LENGTHS } from '../game/character';
+import type { ClimberState } from '../domain/types';
 import { vec3 } from '../core/math';
-
-// Mock THREE pour les tests
-vi.mock('three', () => {
-  const actual = vi.importActual('three');
-  return {
-    ...actual,
-    SkinnedMesh: vi.fn().mockImplementation(() => ({
-      skeleton: { update: vi.fn() },
-      geometry: { dispose: vi.fn() },
-      material: { dispose: vi.fn() },
-      castShadow: true,
-      receiveShadow: true,
-      frustumCulled: false,
-    })),
-    Skeleton: vi.fn().mockImplementation(() => ({ update: vi.fn() })),
-    Bone: vi.fn().mockImplementation(() => ({
-      name: '',
-      position: new THREE.Vector3(),
-      quaternion: new THREE.Quaternion(),
-      parent: null,
-      children: [],
-      add: vi.fn(),
-      getWorldPosition: vi.fn((v) => v.set(0, 0, 0)),
-      getWorldQuaternion: vi.fn((q) => q.set(0, 0, 0, 1)),
-      updateWorldMatrix: vi.fn(),
-    })),
-    Vector3: THREE.Vector3,
-    Quaternion: THREE.Quaternion,
-    Euler: THREE.Euler,
-    Matrix4: THREE.Matrix4,
-    BoxGeometry: THREE.BoxGeometry,
-    CapsuleGeometry: THREE.CapsuleGeometry,
-    SphereGeometry: THREE.SphereGeometry,
-    CylinderGeometry: THREE.CylinderGeometry,
-    BufferGeometry: THREE.BufferGeometry,
-    Float32BufferAttribute: THREE.Float32BufferAttribute,
-    Uint16BufferAttribute: THREE.Uint16BufferAttribute,
-    MeshBasicMaterial: THREE.MeshBasicMaterial,
-    MeshStandardMaterial: THREE.MeshStandardMaterial,
-    Mesh: THREE.Mesh,
-    Group: THREE.Group,
-    DataTexture: THREE.DataTexture,
-    RepeatWrapping: THREE.RepeatWrapping,
-    SRGBColorSpace: THREE.SRGBColorSpace,
-    Color: THREE.Color,
-    MathUtils: THREE.MathUtils,
-  };
-});
 
 describe('Character System', () => {
   describe('createSkinnedGeometry', () => {
@@ -144,8 +95,6 @@ describe('Character System', () => {
 
   describe('SmoothIKSolver', () => {
     it('creates chains for all four limbs', () => {
-      const { bones: threeBones } = createSkinnedGeometry();
-      const boneMap = new Map(threeBones.map(b => [b.name, b]));
       const skelMap = new Map(); // Simplified for test
       
       const solver = new SmoothIKSolver(skelMap);
@@ -159,7 +108,6 @@ describe('Character System', () => {
     });
 
     it('can set targets', () => {
-      const { bones: threeBones } = createSkinnedGeometry();
       const skelMap = new Map();
       const solver = new SmoothIKSolver(skelMap);
       
@@ -172,7 +120,7 @@ describe('Character System', () => {
 describe('Character Proportions', () => {
   it('has anthropometrically correct ratios', () => {
     // Vérifier les proportions de base
-    const { upperArm, lowerArm, upperLeg, lowerLeg } = require('../game/character').BONE_LENGTHS;
+    const { upperArm, lowerArm, upperLeg, lowerLeg } = BONE_LENGTHS;
     
     // Bras : upperArm ~ lowerArm (légèrement plus long)
     expect(upperArm / lowerArm).toBeGreaterThan(1.0);

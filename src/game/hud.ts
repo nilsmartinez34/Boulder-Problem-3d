@@ -74,8 +74,8 @@ export class Hud {
   private readonly torsoButton = byId<HTMLButtonElement>('torso-select');
   private readonly physicsHelp = byId<HTMLDivElement>('physics-help');
   private readonly helpInstructions = byId<HTMLSpanElement>('help-instructions');
-  private readonly styleSelect = byId<HTMLSelectElement>('block-style');
-  private readonly modeSelect = byId<HTMLSelectElement>('game-mode');
+  private readonly styleSelect = document.getElementById('block-style') as HTMLSelectElement | null;
+  private readonly modeSelect = document.getElementById('game-mode') as HTMLSelectElement | null;
   private readonly bestTimeElement = byId<HTMLDivElement>('best-time');
   private readonly limbButtons: HTMLButtonElement[];
   private readonly techniqueButtons: HTMLButtonElement[];
@@ -111,8 +111,8 @@ export class Hud {
     byId<HTMLButtonElement>('fall-reset').addEventListener('click', callbacks.onFallReset);
     byId<HTMLButtonElement>('checkpoint').addEventListener('click', callbacks.onCheckpoint);
     byId<HTMLButtonElement>('restore-checkpoint').addEventListener('click', callbacks.onRestoreCheckpoint);
-    this.styleSelect.addEventListener('change', () => callbacks.onStyleChange(this.styleSelect.value as BlockStyle));
-    this.modeSelect.addEventListener('change', () => callbacks.onModeChange(this.modeSelect.value as GameMode));
+    this.styleSelect?.addEventListener('change', () => callbacks.onStyleChange(this.styleSelect!.value as BlockStyle));
+    this.modeSelect?.addEventListener('change', () => callbacks.onModeChange(this.modeSelect!.value as GameMode));
   }
 
   /** Masque/affiche le panneau HUD (toggle). Met à jour aria pour accessibilité. */
@@ -126,8 +126,8 @@ export class Hud {
 
   /** Synchronise l'HUD avec le bloc courant (style, mode, nom, description lecture). */
   syncBlock(block: BoulderDefinition): void {
-    this.styleSelect.value = block.style;
-    this.modeSelect.value = block.mode;
+    if (this.styleSelect) this.styleSelect.value = block.style;
+    if (this.modeSelect) this.modeSelect.value = block.mode;
     this.freeModeButton.classList.toggle('accent', block.mode === 'free');
     this.freeModeButton.setAttribute('aria-pressed', String(block.mode === 'free'));
     this.blockName.textContent = block.name;

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import type { BodySelection, ClimberState, Vec3 } from '../domain/types';
-import { vec3, lerp, clamp } from '../core/math';
+import type { BodySelection, ClimberState } from '../domain/types';
 
 /**
  * Personnage réaliste avec mesh skinné (skeletal animation).
@@ -14,7 +13,7 @@ import { vec3, lerp, clamp } from '../core/math';
 // PROPORTIONS ANTHROPOMÉTRIQUES (mètres, homme 1.75m ~ 70kg)
 // ============================================================================
 
-const BONE_LENGTHS = {
+export const BONE_LENGTHS = {
   // Bras
   upperArm: 0.32,    // Épaule → Coude
   lowerArm: 0.26,    // Coude → Poignet
@@ -116,8 +115,6 @@ function createSkeleton(): Map<BoneName, Bone> {
     if (parent) bones.get(parent)!.children.push(name);
   };
 
-  const Y_UP = new THREE.Vector3(0, 1, 0);
-  const Z_FWD = new THREE.Vector3(0, 0, 1);
 
   // Racine (centre du bassin)
   addBone(BONE_NAMES.root, null, 0, new THREE.Vector3(0, 0, 0));
@@ -275,7 +272,7 @@ function createSkeleton(): Map<BoneName, Bone> {
 // GÉOMÉTRIE SKINNÉE (Mesh unique déformé par skeleton)
 // ============================================================================
 
-function createSkinnedGeometry(): { geometry: THREE.BufferGeometry; skeleton: THREE.Skeleton; bones: THREE.Bone[] } {
+export function createSkinnedGeometry(): { geometry: THREE.BufferGeometry; skeleton: THREE.Skeleton; bones: THREE.Bone[] } {
   const skeletonBones = createSkeleton();
   const threeBones: THREE.Bone[] = [];
   const boneMap = new Map<BoneName, THREE.Bone>();
@@ -567,12 +564,9 @@ interface IKChain {
   tolerance: number;
 }
 
-class SmoothIKSolver {
+export class SmoothIKSolver {
   private chains: Map<string, IKChain> = new Map();
-  private bonePositions: Map<BoneName, THREE.Vector3> = new Map();
-  private boneRotations: Map<BoneName, THREE.Quaternion> = new Map();
   private boneVelocities: Map<BoneName, THREE.Vector3> = new Map();
-  private boneAngularVelocities: Map<BoneName, THREE.Vector3> = new Map();
 
   constructor(private skeleton: Map<BoneName, Bone>) {
     this.defineChains();
@@ -641,7 +635,7 @@ class SmoothIKSolver {
   }
 
   solve(dt: number, threeBones: Map<BoneName, THREE.Bone>): void {
-    for (const [name, chain] of this.chains) {
+    for (const chain of this.chains.values()) {
       this.solveChain(chain, dt, threeBones);
     }
   }
@@ -763,7 +757,7 @@ class SmoothIKSolver {
       const currentQuat = threeBone.quaternion;
       
       // Slerp vers pose de repos
-      THREE.Quaternion.slerp(currentQuat, targetQuat, currentQuat, 1 - Math.exp(-strength * dt));
+      currentQuat.slerp(targetQuat, 1 - Math.exp(-strength * dt));
     }
   }
 }
@@ -783,11 +777,7 @@ export class RealisticCharacter {
   readonly pickables: THREE.Mesh[] = [];
 
   // État animation
-  private currentState: ClimberState | null = null;
   private previousState: ClimberState | null = null;
-  private interpolationAlpha = 0;
-  private selection: CharacterSelection = 'leftHand';
-  private readonly selectionMaterials: Map<THREE.Mesh, THREE.MeshStandardMaterial> = new Map();
 
   // Matériaux
     private readonly skinMaterial: THREE.MeshPhysicalMaterial;
@@ -809,27 +799,24 @@ export class RealisticCharacter {
       thickness: 0.04,
       clearcoat: 0.1,
       clearcoatRoughness: 0.3,
-      skinning: true,
     });
 
-    this.shirtMaterial = new THREE.MeshStandardMaterial({
+    this.shirtMaterial = new THREE.MeshPhysicalMaterial({
       color: 0xf26b4f,
       roughness: 0.4,
       metalness: 0.03,
       sheen: 0.3,
       sheenColor: new THREE.Color(0xffaa88),
       sheenRoughness: 0.6,
-      skinning: true,
     });
 
-    this.pantsMaterial = new THREE.MeshStandardMaterial({
+    this.pantsMaterial = new THREE.MeshPhysicalMaterial({
       color: 0x2a4a6a,
       roughness: 0.65,
       metalness: 0.02,
       sheen: 0.2,
       sheenColor: new THREE.Color(0x6688aa),
       sheenRoughness: 0.5,
-      skinning: true,
     });
 
     // Mesh principal
@@ -885,7 +872,6 @@ export class RealisticCharacter {
   }
 
   setSelection(selection: CharacterSelection): void {
-    this.selection = selection;
     // Émissif sur le mesh principal via vertex colors ou material override
     // Pour simplifier : on change la couleur du matériau de sélection
     for (const mesh of this.pickables) {
@@ -904,8 +890,6 @@ export class RealisticCharacter {
    * @param alpha Interpolation [0,1] entre previousState et state
    */
   update(state: ClimberState, dt: number, alpha = 1): void {
-    this.currentState = state;
-    this.interpolationAlpha = alpha;
 
     if (!this.previousState) {
       this.previousState = { ...state };
@@ -940,12 +924,6 @@ export class RealisticCharacter {
     previous: ClimberState,
     alpha: number
   ): { leftHand: THREE.Vector3; rightHand: THREE.Vector3; leftFoot: THREE.Vector3; rightFoot: THREE.Vector3 } {
-    const lerpVec = (a: Vec3, b: Vec3, t: number) => ({
-      x: lerp(a.x, b.x, t),
-      y: lerp(a.y, b.y, t),
-      z: lerp(a.z, b.z, t),
-    });
-
     return {
       leftHand: new THREE.Vector3().lerpVectors(
         new THREE.Vector3(previous.limbs.leftHand.target.x, previous.limbs.leftHand.target.y, previous.limbs.leftHand.target.z),

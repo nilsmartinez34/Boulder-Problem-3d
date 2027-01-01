@@ -11,14 +11,20 @@ vi.mock('three/addons/loaders/RGBELoader.js', () => ({
   })),
 }));
 
-vi.mock('three/addons/environments/PMREMGenerator.js', () => ({
-  PMREMGenerator: vi.fn().mockImplementation(() => ({
-    compileEquirectangularShader: vi.fn(),
-    fromEquirectangular: vi.fn().mockReturnValue({ texture: new THREE.DataTexture() }),
-    fromScene: vi.fn().mockReturnValue({ texture: new THREE.DataTexture() }),
-    dispose: vi.fn(),
-  })),
-}));
+// Pas de contexte WebGL dans Node : on remplace seulement PMREMGenerator
+vi.mock('three', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('three')>();
+  return {
+    ...actual,
+    PMREMGenerator: vi.fn().mockImplementation(() => ({
+      compileEquirectangularShader: vi.fn(),
+      fromScene: vi.fn(() => ({ texture: new actual.DataTexture() })),
+      dispose: vi.fn(),
+    })),
+  };
+});
+
+const createRenderer = () => ({ dispose: vi.fn() }) as unknown as THREE.WebGLRenderer;
 
 describe('Environment System', () => {
   describe('createClimbingGymEnvironment', () => {
@@ -107,7 +113,7 @@ describe('Environment System', () => {
 
   describe('setupHDRIEnvironment', () => {
     it('falls back to procedural when HDRI fails', async () => {
-      const renderer = new THREE.WebGLRenderer();
+      const renderer = createRenderer();
       const scene = new THREE.Scene();
       
       const env = await setupHDRIEnvironment(renderer, scene, '/fake/path.hdr');
@@ -120,7 +126,7 @@ describe('Environment System', () => {
     });
 
     it('configures scene environment and background', async () => {
-      const renderer = new THREE.WebGLRenderer();
+      const renderer = createRenderer();
       const scene = new THREE.Scene();
       
       await setupHDRIEnvironment(renderer, scene);
@@ -134,7 +140,7 @@ describe('Environment System', () => {
 
   describe('createProceduralEnvironment', () => {
     it('creates a valid environment map', () => {
-      const renderer = new THREE.WebGLRenderer();
+      const renderer = createRenderer();
       const scene = new THREE.Scene();
       
       const env = createProceduralEnvironment(renderer, scene);

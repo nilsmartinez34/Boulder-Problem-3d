@@ -91,7 +91,6 @@ export class BoulderScene {
   readonly controls: OrbitControls;
   /** Rig du grimpeur (IK visuel, parties pickables) */
   readonly rig = new ClimberRig();
-  readonly rig = new ClimberRig();
   private readonly container: HTMLElement;
   private block: BoulderDefinition;
   private readonly wallGroup = new THREE.Group();

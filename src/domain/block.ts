@@ -290,7 +290,6 @@ export function createProgressiveBlock(
     
     const tags = ['hand'];
     if (isRest) tags.push('rest');
-    if (y > topY * 0.8) tags.push('top');
     
     holds.push(makeHold(
       `hold-${level}-${i}`,

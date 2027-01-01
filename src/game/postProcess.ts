@@ -6,7 +6,6 @@ import { SSRPass } from 'three/addons/postprocessing/SSRPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VolumetricLightPass } from 'three/addons/postprocessing/VolumetricLightPass.js';
 
 /**
  * Pipeline de post-processing photoréaliste complet.
@@ -19,7 +18,7 @@ import { VolumetricLightPass } from 'three/addons/postprocessing/VolumetricLight
 // SHADERS CUSTOM
 // ============================================================================
 
-const ChromaticAberrationShader = {
+export const ChromaticAberrationShader = {
   uniforms: {
     tDiffuse: { value: null },
     offset: { value: 0.0015 },
@@ -55,7 +54,7 @@ const ChromaticAberrationShader = {
   `,
 };
 
-const VignetteShader = {
+export const VignetteShader = {
   uniforms: {
     tDiffuse: { value: null },
     intensity: { value: 0.4 },
@@ -87,7 +86,7 @@ const VignetteShader = {
   `,
 };
 
-const FilmGrainShader = {
+export const FilmGrainShader = {
   uniforms: {
     tDiffuse: { value: null },
     time: { value: 0 },
@@ -126,7 +125,7 @@ const FilmGrainShader = {
   `,
 };
 
-const DepthOfFieldShader = {
+export const DepthOfFieldShader = {
   uniforms: {
     tDiffuse: { value: null },
     tDepth: { value: null },
@@ -203,7 +202,6 @@ export interface PostProcessPasses {
   renderPass: RenderPass;
   ssaoPass?: SSAOPass;
   ssrPass?: SSRPass;
-  volumetricPass?: VolumetricLightPass;
   bloomPass?: UnrealBloomPass;
   chromaticPass?: ShaderPass;
   vignettePass?: ShaderPass;
@@ -216,11 +214,9 @@ export class PostProcessPipeline {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.Camera;
-  private readonly keyLight: THREE.Light | null;
   
   public readonly passes: PostProcessPasses;
   private config: PostProcessConfig;
-  private chromaticIntensity = 0;
   private vignetteIntensity = 0.3;
   private time = 0;
 
@@ -228,13 +224,12 @@ export class PostProcessPipeline {
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.Camera,
-    keyLight: THREE.Light | null = null,
+    _keyLight: THREE.Light | null = null,
     config: Partial<PostProcessConfig> = {}
   ) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
-    this.keyLight = keyLight;
 
     // Config par défaut selon qualité
     const quality = config.quality || 'high';
@@ -314,12 +309,11 @@ export class PostProcessPipeline {
         width: this.renderer.domElement.width,
         height: this.renderer.domElement.height,
         selects: [], // Sera rempli dynamiquement
-        maxDistance: this.config.quality === 'ultra' ? 50 : 30,
-        thickness: this.config.quality === 'ultra' ? 1.0 : 0.5,
-        opacity: 0.8,
-        temporal: true,
-        resolutionScale: this.config.quality === 'low' ? 0.5 : this.config.quality === 'medium' ? 0.75 : 1.0,
+        groundReflector: null,
       });
+      passes.ssrPass.maxDistance = this.config.quality === 'ultra' ? 50 : 30;
+      passes.ssrPass.thickness = this.config.quality === 'ultra' ? 1.0 : 0.5;
+      passes.ssrPass.opacity = 0.8;
       composer.addPass(passes.ssrPass);
     }
 
@@ -333,26 +327,10 @@ export class PostProcessPipeline {
       passes.ssaoPass.kernelRadius = this.config.quality === 'ultra' ? 16 : 12;
       passes.ssaoPass.minDistance = 0.001;
       passes.ssaoPass.maxDistance = this.config.quality === 'ultra' ? 0.5 : 0.3;
-      passes.ssaoPass.ambientOnly = false;
       composer.addPass(passes.ssaoPass);
     }
 
-    // 4. Volumetric Lighting (God Rays)
-    if (this.config.volumetric && this.keyLight) {
-      passes.volumetricPass = new VolumetricLightPass(
-        this.scene,
-        this.camera,
-        this.keyLight,
-        this.config.quality === 'low' ? 256 : 
-        this.config.quality === 'medium' ? 512 : 768,
-        this.config.quality === 'low' ? 256 : 
-        this.config.quality === 'medium' ? 512 : 768,
-        0.4,  // density
-        0.9,  // weight
-        0.15  // decay
-      );
-      composer.addPass(passes.volumetricPass);
-    }
+    // 4. Éclairage volumétrique : pas encore implémenté (three.js ne fournit pas de passe).
 
     // 5. Bloom (Unreal Bloom)
     if (this.config.bloom) {
@@ -427,7 +405,7 @@ export class PostProcessPipeline {
   }
 
   /** Définir les objets réfléchissants pour SSR */
-  setReflectiveObjects(objects: THREE.Object3D[]): void {
+  setReflectiveObjects(objects: THREE.Mesh[]): void {
     if (this.passes.ssrPass) {
       this.passes.ssrPass.selects = objects;
     }
@@ -437,7 +415,6 @@ export class PostProcessPipeline {
   setChromaticAberration(enabled: boolean, intensity = 0.0015): void {
     if (this.passes.chromaticPass) {
       this.passes.chromaticPass.enabled = enabled;
-      this.chromaticIntensity = intensity;
       this.passes.chromaticPass.uniforms.offset.value = intensity;
     }
   }

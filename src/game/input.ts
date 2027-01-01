@@ -20,7 +20,7 @@ export interface InputCallbacks {
   /** Drag membre en mode libre (test physique) - retourne position clampée */
   onFreeLimbMove: (limbId: LimbId, point: Vec3) => Vec3;
   /** Drag buste en mode libre - retourne position clampée */
-  onFreeBodyMove: (point: Vec3) => void;
+  onFreeBodyMove: (point: Vec3) => Vec3;
   /** Toute interaction pointeur (pour reset timers, etc.) */
   onInteraction: () => void;
   /** Début/fin de drag (pour UI, désactivation OrbitControls) */

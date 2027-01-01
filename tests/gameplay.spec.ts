@@ -6,7 +6,7 @@ async function startGame(page: Page): Promise<void> {
   await expect(page.locator('#home-screen')).toBeHidden();
 }
 
-test('renders the spraywall with a live Three.js canvas', async ({ page }) => {
+test('renders the block with a live Three.js canvas', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -14,7 +14,6 @@ test('renders the spraywall with a live Three.js canvas', async ({ page }) => {
   });
 
   await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
-  await page.locator('#home-block-select').selectOption('spray');
   await page.locator('#home-start').click();
   await expect(page.locator('#home-screen')).toBeHidden();
 
@@ -22,7 +21,7 @@ test('renders the spraywall with a live Three.js canvas', async ({ page }) => {
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute('data-engine', 'three.js');
   await expect(canvas).toHaveAttribute('data-render-status', 'ready');
-  await expect(canvas).toHaveAttribute('data-block-style', 'spray');
+  await expect(canvas).toHaveAttribute('data-block-style', 'comp');
   await expect(canvas).toHaveAttribute('data-hold-count', /[1-9]/);
 
   const dimensions = await canvas.evaluate((element) => {
@@ -57,11 +56,11 @@ test('switches to an isolated free-pose mode and highlights the torso', async ({
 });
 
 test('activates free mode from the top bar', async ({ page }) => {
-  await startGame(page);
-  await page.locator('#game-mode').selectOption('competition');
-  await expect(page.locator('#game-mode')).toHaveValue('competition');
+  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  await page.locator('[data-mode="competition"]').click();
+  await page.locator('#home-start').click();
+  await expect(page.locator('#free-mode')).toHaveAttribute('aria-pressed', 'false');
   await page.locator('#free-mode').click();
-  await expect(page.locator('#game-mode')).toHaveValue('free');
   await expect(page.locator('#free-mode')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#toast')).toHaveText('Mode libre : lecture et checkpoints.');
 });
