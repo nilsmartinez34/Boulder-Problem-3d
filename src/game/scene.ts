@@ -293,9 +293,19 @@ export class BoulderScene {
       this.controls.target.set(com.x, com.y, com.z);
       this.camera.position.set(com.x + 2.2, com.y + 0.65, com.z + 3.2);
     } else {
-      const height = this.block.wall.height;
-      this.camera.position.set(0, height * 0.42, Math.max(7.2, height * 1.18));
-      this.controls.target.set(0, height * 0.42, 0);
+      const { width, height } = this.block.wall;
+      if (this.camera.aspect < 0.8) {
+        // Portrait : le mur entier doit tenir en largeur et au-dessus du panneau de commandes.
+        const halfTan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+        const distance = Math.min(18, Math.max((width + 0.4) / (2 * halfTan * this.camera.aspect), (height + 0.4) / (2 * halfTan * 0.42)));
+        const visible = 2 * distance * halfTan;
+        const targetY = height / 2 - (0.5 - 0.29) * visible;
+        this.camera.position.set(0, targetY, distance);
+        this.controls.target.set(0, targetY, 0);
+      } else {
+        this.camera.position.set(0, height * 0.42, Math.max(7.2, height * 1.18));
+        this.controls.target.set(0, height * 0.42, 0);
+      }
     }
     this.camera.lookAt(this.controls.target);
     this.controls.update();
@@ -805,8 +815,11 @@ export class BoulderScene {
     if (width === 0 || height === 0) return;
     this.renderer.setSize(width, height, false);
     this.composer.setSize(width, height);
+    const wasPortrait = this.camera.aspect < 0.8;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    // Recadrer au changement d'orientation du téléphone.
+    if (wasPortrait !== this.camera.aspect < 0.8) this.resetCamera();
   }
 
   /** Nettoie toutes les ressources Three.js (textures, geometries, materials, controls, renderer). */

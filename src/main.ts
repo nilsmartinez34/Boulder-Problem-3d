@@ -1,5 +1,6 @@
 import './styles.css';
 import { GameController } from './app/game-controller';
+import { setupPwa } from './app/pwa';
 
 /**
  * Point d'entrée principal de l'application.
@@ -8,6 +9,7 @@ import { GameController } from './app/game-controller';
  */
 const controller = new GameController();
 controller.start();
+setupPwa(import.meta.env.BASE_URL, import.meta.env.PROD);
 
 window.addEventListener('beforeunload', () => {
   controller.dispose();

@@ -96,3 +96,17 @@ test('training mode has no energy and one click returns to climbing', async ({ p
   await page.locator('#physics-mode').click();
   await expect(canvas).toHaveAttribute('data-scene-mode', 'climb');
 });
+
+test('is installable and works offline', async ({ page, context }) => {
+  await page.goto('/Boulder-Problem-3d/', { waitUntil: 'networkidle' });
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  const manifest = await (await page.request.get(href!)).json();
+  expect(manifest.display).toBe('fullscreen');
+  expect(manifest.icons.map((icon: { sizes: string }) => icon.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
+  await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.ready).active && navigator.serviceWorker.controller));
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator('#home-start').click();
+  await expect(page.locator('#home-screen')).toBeHidden();
+  await expect(page.locator('#toast')).toHaveText(/Mode/);
+});

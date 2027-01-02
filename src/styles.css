@@ -632,3 +632,16 @@ h1#home-title { margin: 0 0 6px; font-size: 28px; font-weight: 700; letter-spaci
 @media (max-width: 768px) {
   .topbar-actions .button, .topbar-actions .icon-button { padding: 0 6px; font-size: 10px; min-height: 36px; }
 }
+/* Application installée : encoche et barre de geste */
+html, body { overscroll-behavior: none; }
+.app { box-sizing: border-box; height: 100dvh; }
+.topbar { padding-top: max(8px, env(safe-area-inset-top)); padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+.help-bar { padding-bottom: env(safe-area-inset-bottom); }
+@media (max-width: 768px) {
+  .hud-dock { bottom: calc(38px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 768px) {
+  /* Sur téléphone, ces bandeaux recouvrent les commandes. */
+  .help-bar, .version-badge { display: none; }
+  .hud-dock { bottom: calc(8px + env(safe-area-inset-bottom)); }
+}

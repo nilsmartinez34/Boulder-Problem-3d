@@ -21,6 +21,11 @@ Le code suivant existe et est testé, mais le jeu ne l’utilise pas : personnag
 
 Il n’y a ni raccourcis clavier, ni manette, ni audio spatial.
 
+## Installer sur un téléphone
+
+- **Android (Chrome)** : ouvrir le jeu, menu ⋮, puis « Installer l’application ». Elle s’ouvre en plein écran et fonctionne hors ligne.
+- **iPhone (Safari)** : bouton Partager, puis « Sur l’écran d’accueil ». iOS ne permet pas de forcer le plein écran : la barre d’état peut rester visible.
+
 ## Démarrage
 
 Prérequis : Node.js 22 et npm.
