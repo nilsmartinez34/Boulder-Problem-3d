@@ -6,7 +6,7 @@ Prototype de jeu d’escalade de bloc 3D dans le navigateur (**Three.js, TypeScr
 
 ## Ce qui fonctionne
 
-- Placement des quatre membres et du buste à la souris ou au doigt, grimpeur en capsules avec IK.
+- Placement des quatre membres et du buste à la souris ou au doigt, grimpeur en maillage skinné avec articulations bornées et IK.
 - Physique de gameplay : enveloppe d’appuis, énergie, repos, glissade, fenêtre zip, chute.
 - Techniques : drapeau, adhérence, drop-knee, bassin, match.
 - Modes **Libre**, **Compétition** (60 s, meilleur temps local) et **Entraînement** (posture libre, sans énergie ni chute).

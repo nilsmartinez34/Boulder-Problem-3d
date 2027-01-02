@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { composeTRS } from '../domain/matrix';
 import type { BodySelection, BoulderDefinition, ClimberState, HoldDefinition, LimbId, PhysicsFrame, Vec3 } from '../domain/types';
 import { clamp, copyVec3, vec3 } from '../core/math';
-import { ClimberRig } from './rig';
+import { Climber } from './climber';
 import { holdColorHex } from './palette';
 import { createWallTextureSet, createHoldTextureSet, type ProceduralTextureSet } from './proceduralTextures';
 
@@ -70,7 +70,7 @@ function clearGroup(group: THREE.Group): void {
  * - `volumesGroup` : volumes/macros semi-transparents
  * - `markersGroup` : anneaux départ (vert), pieds (bleu), top (rouge)
  * - `directionsGroup` : ArrowHelper vecteurs de traction optimaux
- * - `rig.group` : ClimberRig (capsules, sphères, IK visuel)
+ * - `rig.group` : Climber (maillage skinné, squelette articulé)
  * - `dragMarker` / `comMarker` : feedback visuel drag et CoM
  * - `splash` : Points particules pour psicobloc
  *
@@ -90,7 +90,7 @@ export class BoulderScene {
   /** Contrôles orbitaux (damping, min/max distance, max polar angle) */
   readonly controls: OrbitControls;
   /** Rig du grimpeur (IK visuel, parties pickables) */
-  readonly rig = new ClimberRig();
+  readonly rig = new Climber();
   private readonly container: HTMLElement;
   private block: BoulderDefinition;
   private readonly wallGroup = new THREE.Group();

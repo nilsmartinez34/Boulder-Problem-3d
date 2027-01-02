@@ -9,7 +9,7 @@ Tout le rendu actuel est dans `src/game/scene.ts`.
 - Chaîne de rendu : `RenderPass`, `SSAOPass`, `OutputPass`.
 - Textures procédurales du mur et des prises (`proceduralTextures.ts`).
 - Prises instanciées, avec une forme par famille.
-- Grimpeur en capsules (`rig.ts`).
+- Grimpeur en maillage skinné généré par code (`climber/`), mains à cinq doigts.
 
 ## Écrit mais non branché
 

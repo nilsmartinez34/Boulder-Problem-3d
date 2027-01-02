@@ -14,7 +14,7 @@ Mètres et secondes. Le mur est dans le plan XY (`z = 0`), `z` positif sort du m
 | `src/domain/` | Types, blocs de démonstration et générés, matrices. Sans Three.js. |
 | `src/core/` | Vecteurs, physique, posture libre, techniques, IK, validateur. |
 | `src/game/scene.ts` | Rendu, mur, prises, caméra, picking. |
-| `src/game/rig.ts` | Grimpeur affiché (capsules et IK à deux os). |
+| `src/game/climber/` | Grimpeur : squelette à degrés de liberté bornés, cinématique inverse, maillage skinné. |
 | `src/game/input.ts` | Souris et tactile. |
 | `src/game/hud.ts`, `routeSetter.ts` | Interface. |
 | `src/game/storage.ts`, `audio.ts`, `palette.ts`, `proceduralTextures.ts` | Sauvegarde, sons, couleurs, textures. |
@@ -22,7 +22,7 @@ Mètres et secondes. Le mur est dans le plan XY (`z = 0`), `z` positif sort du m
 
 ## Modules non branchés
 
-`character.ts`, `environment.ts`, `postProcess.ts` et `smoothInput.ts` ne sont importés que par les tests. Voir `todo.md` pour la décision à prendre.
+`character.ts`, `rig.ts` (ancien grimpeur, remplacé par `climber/`), `environment.ts`, `postProcess.ts` et `smoothInput.ts` ne sont importés que par les tests. Voir `todo.md` pour la décision à prendre.
 
 ## Boucle
 
